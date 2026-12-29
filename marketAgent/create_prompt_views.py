@@ -430,7 +430,8 @@ class CreatePromptView(View):
                     NO MERGING: Do not skip or combine paragraphs.
                     JSON ONLY: No conversational filler.
                     REORDERING ONLY: Your task is to REORDER these {len(paragraphs)} entries based on when the market "consumes" them on the chart (Timeline), not to reduce them.
-                    
+                    CACULATE: Do not assign a score of 0 to three or more consecutive paragraphs.
+
                     RETURN THE JSON RESULT in the structure:
                     The "analysis_report" array MUST be sorted by the logical time of market consumption.
                     {
@@ -468,6 +469,7 @@ class CreatePromptView(View):
                     TOTAL INTEGRITY: You must process EVERY paragraph provided.
                     NO MERGING: Do not skip or combine paragraphs.
                     JSON ONLY: No conversational filler.
+                    CACULATE: Do not assign a score of 0 to three or more consecutive paragraphs.
     
                     RETURN THE JSON RESULT in the structure:
                     The "analysis_report" array MUST be sorted by the logical time of market consumption.
@@ -503,7 +505,7 @@ class CreatePromptView(View):
 
                 content_chunk += """
                 TASK:
-                    - Break the report into micro-chunks (phrases or data points).
+                    - Break the report into micro-chunks (phrases or data points). The number of chunks should be equal or less than the number of sentences.
                     - Map each chunk to a semantic layer.
                     - Ensure inherited trend consistency but individual momentum weighting.
                     - Output only valid JSON.
@@ -567,9 +569,7 @@ class GetCalculateMomentumView(View):
 
                 paragraph_length = len(paragraphs)
                 sum_abs = sum(abs(float(x)) for x in effective_momentum)
-                print("sum_abs:::", sum_abs)
                 calculated_momentum = [float(x) / sum_abs * price_calculated for x in effective_momentum]
-                print("calculated_momentum:::", calculated_momentum)
 
                 nearest_index, nearest_gap = min(
                     enumerate(calculated_momentum),

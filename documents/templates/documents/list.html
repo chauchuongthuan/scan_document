@@ -56,7 +56,7 @@
             <div class="bg-white p-6 rounded-lg w-96 border">
                 <h2 class="text-lg font-bold mb-4">Import Excel</h2>
                 <form id="importForm">
-                    <input type="file" name="excel_file" id="excelFileInput" accept=".xlsx,.xls" required class="mb-4">
+                    <input type="file" name="excel_file" id="excelFileInput" accept=".xlsx,.xls,.csv" required class="mb-4">
                     <div class="flex justify-end space-x-2">
                         <button type="button" onclick="hideImportModal()" class="btn btn-sm btn-outline-danger">Hủy</button>
                         <button type="submit" class="btn btn-sm btn-primary">Upload</button>
@@ -261,7 +261,7 @@
             const a = document.createElement('a');
             a.style.display = 'none';
             a.href = url;
-            a.download = `schedule_export.xlsx`;
+            a.download = `schedule_export.csv`;
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);

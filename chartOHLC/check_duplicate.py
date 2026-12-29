@@ -3,7 +3,10 @@ from datetime import datetime
 
 def process_chart_data_kc(file_path):
     # Lưu ý: Cần kiểm tra định dạng ngày tháng trong file thực tế
-    df = pd.read_excel(file_path)
+    if str(file_path).lower().endswith('.csv'):
+        df = pd.read_csv(file_path, encoding='utf-8-sig')
+    else:
+        df = pd.read_excel(file_path)
     
     # Chuyển đổi cột Timestamp sang định dạng datetime để tính toán
     # Thử các format phổ biến trong file tài chính
@@ -14,9 +17,9 @@ def process_chart_data_kc(file_path):
     duplicates_mask = df.groupby('Timestamp')['Symbol'].transform('nunique') > 1
     df_check = df[duplicates_mask][['Symbol', 'Timestamp']].copy()
     
-    # Xuất file check.xlsx
-    check_filename = 'KC_check.xlsx'
-    df_check.to_excel(check_filename, index=False)
+    # Xuất file check.csv
+    check_filename = 'KC_check.csv'
+    df_check.to_csv(check_filename, index=False, encoding='utf-8-sig')
 
     # --- PHẦN 2: XỬ LÝ AFTER_CHECK THEO QUY TẮC ƯU TIÊN ---
     
@@ -24,14 +27,14 @@ def process_chart_data_kc(file_path):
         ts = row['Timestamp_dt']
         symbol = row['Symbol']
         
-        # Mốc 1: Đến ngày 11/02/2026 ưu tiên KCH2026
+        # Mốc 1: Đến ngày 11/02/2026 ưu tiên KCH2027
         limit1 = datetime(2026, 2, 11, 23, 59, 59)
         # Mốc 2: Từ sau đó đến ngày 10/04/2026 ưu tiên KCK2026
         limit2 = datetime(2026, 4, 10, 23, 59, 59)
         # Mốc 3: Còn lại đến 16/04/2026 ưu tiên KCN2026
         
         if ts <= limit1:
-            return 0 if symbol == 'KCH2026' else 1
+            return 0 if symbol == 'KCH2027' else 1
         elif ts <= limit2:
             return 0 if symbol == 'KCK2026' else 1
         else:
@@ -51,14 +54,17 @@ def process_chart_data_kc(file_path):
     df_after = df_after[final_columns]
 
     # Xuất file
-    after_check_filename = 'KC_minute_history.xlsx'
-    df_after.to_excel(after_check_filename, index=False)
+    after_check_filename = 'KC_minute_history.csv'
+    df_after.to_csv(after_check_filename, index=False, encoding='utf-8-sig')
 
     return check_filename, after_check_filename
 
 def process_chart_data_rc(file_path):
     # Lưu ý: Cần kiểm tra định dạng ngày tháng trong file thực tế
-    df = pd.read_excel(file_path)
+    if str(file_path).lower().endswith('.csv'):
+        df = pd.read_csv(file_path, encoding='utf-8-sig')
+    else:
+        df = pd.read_excel(file_path)
     
     # Chuyển đổi cột Timestamp sang định dạng datetime để tính toán
     # Thử các format phổ biến trong file tài chính
@@ -69,9 +75,9 @@ def process_chart_data_rc(file_path):
     duplicates_mask = df.groupby('Timestamp')['Symbol'].transform('nunique') > 1
     df_check = df[duplicates_mask][['Symbol', 'Timestamp']].copy()
     
-    # Xuất file check.xlsx
-    check_filename = 'RC_check.xlsx'
-    df_check.to_excel(check_filename, index=False)
+    # Xuất file check.csv
+    check_filename = 'RC_check.csv'
+    df_check.to_csv(check_filename, index=False, encoding='utf-8-sig')
 
     # --- PHẦN 2: XỬ LÝ AFTER_CHECK THEO QUY TẮC ƯU TIÊN ---
     
@@ -106,8 +112,8 @@ def process_chart_data_rc(file_path):
     df_after = df_after[final_columns]
 
     # Xuất file
-    after_check_filename = 'RC_minute_history.xlsx'
-    df_after.to_excel(after_check_filename, index=False)
+    after_check_filename = 'RC_minute_history.csv'
+    df_after.to_csv(after_check_filename, index=False, encoding='utf-8-sig')
 
     return check_filename, after_check_filename
 

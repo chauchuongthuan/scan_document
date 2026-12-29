@@ -12,7 +12,7 @@ from drf_yasg.utils import swagger_auto_schema
 from drf_yasg import openapi
 from .models import IceRCStockData
 
-import openpyxl.styles
+import csv
 
 EXPORT_DIR = os.path.join(settings.MEDIA_ROOT, 'ice_rc_stock_data_export')
 # Định nghĩa thư mục chứa các file Robusta đã được tải về
@@ -229,57 +229,30 @@ class ExportIceRCDataView(APIView):
             
             # 2. Định nghĩa tên file và đường dẫn cục bộ
             timestamp = datetime.now().strftime('%Y_%m_%d_%H_%M')
-            filename = f"ice_rc_stock_data_export_{timestamp}.xlsx"
+            filename = f"ice_rc_stock_data_export_{timestamp}.csv"
             file_path = os.path.join(EXPORT_DIR, filename)
             
-            # 3. Tạo Excel file cục bộ
-            with pd.ExcelWriter(file_path, engine='openpyxl') as writer:
-                # Tương tự như trước, tạo sheet tạm để khởi tạo writer
-                df.to_excel(writer, sheet_name='Temp', index=False)
+            # 3. Tạo CSV file cục bộ
+            with open(file_path, 'w', newline='', encoding='utf-8-sig') as f:
+                writer = csv.writer(f)
                 
-                workbook = writer.book
-                
-                # Xóa sheet mặc định và tạo sheet mới
-                if 'Temp' in workbook.sheetnames:
-                    del workbook['Temp']
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                    
-                worksheet = workbook.create_sheet("SCHEDULE", 0)
-                
-                # Cấu hình Style
-                header_font = openpyxl.styles.Font(bold=True)
-                center_align = openpyxl.styles.Alignment(horizontal='center', vertical='center')
-
-                # Merge dòng 1 và dòng 2: Tiêu đề "SCHEDULE"
-                worksheet.merge_cells('A1:D2') 
-                worksheet['A1'] = 'SCHEDULE'
-                worksheet['A1'].font = header_font
-                worksheet['A1'].alignment = center_align
+                # Dòng 1 và dòng 2: Tiêu đề "SCHEDULE"
+                writer.writerow(['SCHEDULE'])
+                writer.writerow([])
                 
                 # Dòng 3: Headers
                 headers = ['DATE', 'LOTS WITH VAL CERT', 'LOTS NON TEND', 'LOTS SUSPENDED']
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=3, column=col, value=header)
-                    cell.font = header_font
-                    cell.alignment = center_align
+                writer.writerow(headers)
                 
                 if not df.empty:
-                    for r_idx, row_data in enumerate(df.itertuples(), 4):
-                        # Cột 1: Ngày tháng (Text)
-                        worksheet.cell(row=r_idx, column=1, value=row_data.date)
-                        
-                        # Cột 2, 3, 4: Số (Number)
-                        worksheet.cell(row=r_idx, column=2, value=row_data.lots_with_val_cert)
-                        worksheet.cell(row=r_idx, column=3, value=row_data.lots_non_tend)
-                        worksheet.cell(row=r_idx, column=4, value=row_data.lots_suspended)
-                        
-                # Tùy chỉnh độ rộng cột
-                worksheet.column_dimensions['A'].width = 15
-                worksheet.column_dimensions['B'].width = 20
-                worksheet.column_dimensions['C'].width = 20
-                worksheet.column_dimensions['D'].width = 20
+                    for row_data in df.itertuples():
+                        # Cột 1: Ngày tháng (Text); Cột 2, 3, 4: Số (Number)
+                        writer.writerow([
+                            row_data.date,
+                            row_data.lots_with_val_cert,
+                            row_data.lots_non_tend,
+                            row_data.lots_suspended,
+                        ])
             
             # 4. Tạo đường link công khai (public URL)
             # Cần cấu hình Django để serve MEDIA_URL cho các file trong MEDIA_ROOT

@@ -93,13 +93,12 @@ def fetch_and_sync_revenue(start_date_str, end_date_str, token_str = None):
         res_data = response.json()
         # 2. Đưa vào Pandas DataFrame (Lấy từ key 'data')
         df = pd.DataFrame(res_data['data'])
-        
+        print("aaaaaaaaaaa", df)
         if df.empty:
             return Response({
                 "success": False,
                 "message": "Không có dữ liệu"
             }, status=status.HTTP_404_NOT_FOUND)
-        print("df::", df)
         # 3. Xử lý dữ liệu
         # Chuyển tran_date (timestamp ms) thành định dạng ngày
         df['date_dt'] = pd.to_datetime(df['tran_date'], unit='ms').dt.date
@@ -107,7 +106,6 @@ def fetch_and_sync_revenue(start_date_str, end_date_str, token_str = None):
         # 4. Groupby (Pivot Table)
         # Group theo Ngày và Giờ, tính tổng total_amount_without_vat
         pivot_df = df.groupby(['date_dt', 'end_hour'])['total_amount_without_vat'].sum().reset_index()
-        print("pivot_df::", pivot_df)
         # 5. Lưu vào PostgreSQL
         unique_dates = pivot_df['date_dt'].unique()
         with transaction.atomic():

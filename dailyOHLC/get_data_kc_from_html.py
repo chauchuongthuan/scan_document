@@ -43,11 +43,12 @@ def export_html_to_excel(html_file_path, output_excel_path):
             # Bước 3: (Tùy chọn) Thay thế các ô trống (NaN) bằng số 0
             df[col] = df[col].fillna(0)
 
-        # Xuất ra file Excel
-        df.to_excel(output_excel_path, index=False, engine='openpyxl')
+        # Xuất ra file CSV (header tiếng Anh)
+        df = df.rename(columns={"Ngày": "Date", "Mở cửa": "Open", "Cao nhất": "High", "Thấp nhất": "Low", "Đóng cửa": "Close", "Thay đổi %": "Change %", "Thay đổi giá": "Price Change", "Khối lượng": "Volume", "HĐ mở (OI)": "Open Interest (OI)"})
+        df.to_csv(output_excel_path, index=False, encoding='utf-8-sig')
         print(f"Xử lý xong! File đã lưu tại: {output_excel_path}")
     else:
         print("Không tìm thấy dữ liệu.")
 
 # Chạy thử
-export_html_to_excel('D:/PER_WORKSPACE/scan_document/media/kc_history.html', 'D:/PER_WORKSPACE/scan_document/media/kc_data_history_stooq.xlsx')
+export_html_to_excel('D:/PER_WORKSPACE/scan_document/media/kc_history.html', 'D:/PER_WORKSPACE/scan_document/media/kc_data_history_stooq.csv')

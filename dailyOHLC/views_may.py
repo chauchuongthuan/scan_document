@@ -13,7 +13,7 @@ from django.core.files.storage import default_storage
 from django.contrib.auth.decorators import login_required
 import pandas as pd
 import json
-import openpyxl
+import csv
 from django.utils import timezone
 import datetime
 from coffee.helpers import calculate_and_set_stdev
@@ -104,12 +104,15 @@ class OHLCDataKCKDailyView:
                 file_path = os.path.join(default_storage.location, temp_file_path)
 
                 # Read Excel file
-                df = pd.read_excel(
-                    file_path,
-                    header=0,
-                    engine='openpyxl',
-                    engine_kwargs={'data_only': True} 
-                )
+                if str(excel_file.name).lower().endswith('.csv'):
+                    df = pd.read_csv(file_path, header=0, encoding='utf-8-sig')
+                else:
+                    df = pd.read_excel(
+                        file_path,
+                        header=0,
+                        engine='openpyxl',
+                        engine_kwargs={'data_only': True} 
+                    )
 
                 df.columns = df.columns.str.strip().str.title()
                 expected_columns = [
@@ -245,39 +248,27 @@ class OHLCDataKCKDailyView:
             df = pd.DataFrame(data)
             # Tạo HTTP response
             response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                content_type='text/csv; charset=utf-8',
             )
-            filename = f"kck_daily_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            filename = f"kck_daily_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("Data", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Dòng 3: Headers
-                headers = [
-                    'Date', 'Open', 'High', 'Low', 'Close', 
-                    'Volatility open', 'Volatility high', 'Volatility low', 'Volatility close',
-                    'STDEV open', 'STDEV high', 'STDEV low', 'STDEV close'
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=1, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 2)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 2):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Tạo CSV file (UTF-8 BOM để Excel hiển thị đúng)
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            
+            # Headers
+            headers = [
+                'Date', 'Open', 'High', 'Low', 'Close', 
+                'Volatility open', 'Volatility high', 'Volatility low', 'Volatility close',
+                'STDEV open', 'STDEV high', 'STDEV low', 'STDEV close'
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             
@@ -389,12 +380,15 @@ class OHLCDataRCKDailyView:
                 file_path = os.path.join(default_storage.location, temp_file_path)
 
                 # Read Excel file
-                df = pd.read_excel(
-                    file_path,
-                    header=0,
-                    engine='openpyxl',
-                    engine_kwargs={'data_only': True} 
-                )
+                if str(excel_file.name).lower().endswith('.csv'):
+                    df = pd.read_csv(file_path, header=0, encoding='utf-8-sig')
+                else:
+                    df = pd.read_excel(
+                        file_path,
+                        header=0,
+                        engine='openpyxl',
+                        engine_kwargs={'data_only': True} 
+                    )
 
                 df.columns = df.columns.str.strip().str.title()
                 expected_columns = [
@@ -530,39 +524,27 @@ class OHLCDataRCKDailyView:
             df = pd.DataFrame(data)
             # Tạo HTTP response
             response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                content_type='text/csv; charset=utf-8',
             )
-            filename = f"rck_daily_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            filename = f"rck_daily_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("Data", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Dòng 3: Headers
-                headers = [
-                    'Date', 'Open', 'High', 'Low', 'Close', 
-                    'Volatility open', 'Volatility high', 'Volatility low', 'Volatility close',
-                    'STDEV open', 'STDEV high', 'STDEV low', 'STDEV close',
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=1, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 2)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 2):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Tạo CSV file (UTF-8 BOM để Excel hiển thị đúng)
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            
+            # Headers
+            headers = [
+                'Date', 'Open', 'High', 'Low', 'Close', 
+                'Volatility open', 'Volatility high', 'Volatility low', 'Volatility close',
+                'STDEV open', 'STDEV high', 'STDEV low', 'STDEV close',
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             

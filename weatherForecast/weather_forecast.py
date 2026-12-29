@@ -4,8 +4,9 @@ import requests_cache
 from retry_requests import retry
 from datetime import datetime
 from .weather_forecast_service import (
-    evaluate_severity, 
-    save_weather_problems_to_db, 
+    evaluate_severity,
+    save_weather_problems_to_db,
+    save_weather_forecast_to_db,
     sync_regions_from_dataframe
 )
 
@@ -96,11 +97,15 @@ def process_weather_forecast(input_file, daily_output_file):
         idx = result["Frost & Drought Index"]
         severity = evaluate_severity(idx)
         if severity:
-            print(f"Country: {result['Country']}, Region: {result['Region']}: {idx} -> {severity}")
+            print(f"Country: {result['Country']}, Region: {result['Region']}: {idx}: {severity}")
 
     # 5. Lưu các vị trí gặp vấn đề vào PostgreSQL Database
     saved_db_count = save_weather_problems_to_db(results)
     print(f"💾 Đã lưu/cập nhật {saved_db_count} bản ghi sự cố vào PostgreSQL Database.")
+
+    # 5.5. Lưu forecast vào PostgreSQL Database
+    saved_forecast_count = save_weather_forecast_to_db(results)
+    print(f"💾 Đã lưu/cập nhật {saved_forecast_count} bản ghi forecast vào PostgreSQL Database.")
 
     # 6. Xuất file Excel hàng ngày đầy đủ thông tin
     output_df = pd.DataFrame(results)

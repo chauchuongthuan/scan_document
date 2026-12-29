@@ -38,10 +38,10 @@ def merge_by_day(filepath: str, sheet_name: str = 0, output_path: str = None):
     # Đặt đường dẫn xuất file
     if output_path is None:
         base, ext = os.path.splitext(filepath)
-        output_path = f"{base}_merged_by_day.xlsx"
+        output_path = f"{base}_merged_by_day.csv"
 
-    # Xuất ra file Excel
-    merged_df.to_excel(output_path, index=False)
+    # Xuất ra file CSV
+    merged_df.to_csv(output_path, index=False, encoding='utf-8-sig')
     print(f"✅ Đã xuất file tổng hợp: {output_path}")
 
     return merged_df

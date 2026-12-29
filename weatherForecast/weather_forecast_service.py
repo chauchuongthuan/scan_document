@@ -67,6 +67,42 @@ def save_weather_problems_to_db(results: list[dict]) -> int:
 
     return saved_count
 
+def save_weather_forecast_to_db(results: list[dict]) -> int:
+    """Lọc các khu vực gặp vấn đề và lưu/cập nhật vào Postgres DB."""
+    saved_count = 0
+    
+    for result in results:
+        idx = result.get("Frost & Drought Index")
+        if idx is None:
+            continue
+        
+        severity = evaluate_severity(idx)
+        
+        country = str(result["Country"]).strip()
+        region_name = str(result["Region"]).strip()
+
+        # Tìm hoặc tạo Region record
+        region_obj, _ = CoffeeRegionWeatherForecast.objects.get_or_create(
+            country=country,
+            region=region_name,
+            defaults={
+                'is_active': True
+            }
+        )
+
+        WeatherForecastHistory.objects.update_or_create(
+            coffee_region=region_obj,
+            date=result["Date"],
+            defaults={
+                'country': country,
+                'region': region_name,
+                'frost_drought_index': idx,
+                'note': severity
+            }
+        )
+        saved_count += 1
+
+    return saved_count
 
 def export_history_weather_forecast_service(output_directory: str, file_name_str: str, filters: dict = None) -> str:
     """
@@ -84,12 +120,21 @@ def export_history_weather_forecast_service(output_directory: str, file_name_str
         
         # 2. Áp dụng bộ lọc (loại bỏ các giá trị None/chuỗi rỗng)
         if filters:
+            country = filters.get('country', '').strip() if filters.get('country') else ''
             region = filters.get('region', '').strip() if filters.get('region') else ''
+            note = filters.get('note', '').strip() if filters.get('note') else ''
             start_date = filters.get('start_date', '').strip() if filters.get('start_date') else ''
             end_date = filters.get('end_date', '').strip() if filters.get('end_date') else ''
 
+            if country:
+                queryset = queryset.filter(country__icontains=country)
             if region:
                 queryset = queryset.filter(region__icontains=region)
+            if note:
+                if note == 'Yes':
+                    queryset = queryset.filter(note__isnull=False)
+                elif note == 'No':
+                    queryset = queryset.filter(note__isnull=True)
             if start_date:
                 queryset = queryset.filter(date__gte=start_date)
             if end_date:

@@ -5,7 +5,7 @@
 <div class="p-4">
     <div class="panel">
         <div class="flex justify-between items-center mb-4">
-            <h5 class="text-lg font-semibold">Chart: <span id="currentSymbol">KCZ2026</span></h5>
+            <h5 class="text-lg font-semibold">Chart: <span id="currentSymbol">KCH2027</span></h5>
         </div>
         <button class="btn btn-success w-1/12" onclick="exportExcel()">
             <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24">
@@ -86,7 +86,7 @@
             const a = document.createElement('a');
             a.style.display = 'none';
             a.href = url;
-            a.download = `chart_kc_export_${new Date().toISOString().split('T')[0]}.xlsx`;
+            a.download = `chart_kc_export_${new Date().toISOString().split('T')[0]}.csv`;
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);

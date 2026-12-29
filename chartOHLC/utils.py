@@ -25,7 +25,7 @@ from django.db.models import F
 class GetDataEvery15Minutes(BaseCommand):
     def getDataKC(self):
         df = tv.get_hist(
-            symbol="KCH2026",
+            symbol="KCH2027",
             exchange="ICEUS",
             interval=Interval.in_1_minute,
             n_bars=30
@@ -36,7 +36,7 @@ class GetDataEvery15Minutes(BaseCommand):
                 naive_dt = row['datetime']
                 timezone_dt = timezone.make_aware(naive_dt, pytz.timezone('Asia/Ho_Chi_Minh'))
                 OHLCDataKC.objects.update_or_create(
-                        symbol="KCH2026",
+                        symbol="KCH2027",
                         timestamp=timezone_dt,
                         defaults={
                             'open': row['open'], 'high': row['high'],

@@ -40,13 +40,24 @@
                 </svg>
                 Export
             </button>
+            <!-- Barchart options buttons -->
+            <button class="btn btn-info" id="btnGetRMIV"
+                data-url="{% url 'daily-iv-barchart-export' 'RM' %}"
+                onclick="getBarchartIV(this, 'RM')">
+                Get RM IV
+            </button>
+            <button class="btn btn-info" id="btnGetKCIV"
+                data-url="{% url 'daily-iv-barchart-export' 'KC' %}"
+                onclick="getBarchartIV(this, 'KC')">
+                Get KC IV
+            </button>
         </div>
         <!-- Modal Import -->
         <div id="importModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center">
             <div class="bg-white p-6 rounded-lg w-96 border">
                 <h2 class="text-lg font-bold mb-4">Import Excel</h2>
                 <form id="importForm">
-                    <input type="file" name="excel_file" id="excelFileInput" accept=".xlsx,.xls" required class="mb-4">
+                    <input type="file" name="excel_file" id="excelFileInput" accept=".xlsx,.xls,.csv" required class="mb-4">
                     <div class="flex justify-end space-x-2">
                         <button type="button" onclick="hideImportModal()" class="btn btn-sm btn-outline-danger">Hủy</button>
                         <button type="submit" class="btn btn-sm btn-primary">Upload</button>
@@ -59,20 +70,22 @@
                 <tr> 
                     <th class="!text-center">Date</th>
 
-                    <th class="!text-center" style="background-color: #25b9a5;">IV KCZ</th> 
-                    <th class="!text-center" style="background-color: #25b9a5;">IV RCX</th>
-                    <th class="!text-center" style="background-color: #25b9a5;">RV KCZ passed</th> 
-                    <th class="!text-center" style="background-color: #25b9a5;">RV RCX passed</th> 
-
-                    <th class="!text-center" style="background-color: #254db9;">IV KCU</th> 
-                    <th class="!text-center" style="background-color: #254db9;">IV RCU</th> 
-                    <th class="!text-center" style="background-color: #254db9;">RV KCU passed</th> 
-                    <th class="!text-center" style="background-color: #254db9;">RV RCU passed</th> 
-
                     <th class="!text-center" style="background-color: #dbeafe;">IV KCH</th> 
                     <th class="!text-center" style="background-color: #dbeafe;">IV RCH</th> 
                     <th class="!text-center" style="background-color: #dbeafe;">RV KCH passed</th> 
                     <th class="!text-center" style="background-color: #dbeafe;">RV RCH passed</th> 
+
+                    <th class="!text-center" style="background-color: #25b9a5;">IV KCZ</th>
+                    <th class="!text-center" style="background-color: #25b9a5;">IV RCF</th>
+                    <th class="!text-center" style="background-color: #25b9a5;">RV KCZ passed</th>
+                    <th class="!text-center" style="background-color: #25b9a5;">RV RCF passed</th> 
+                    <!-- <th class="!text-center" style="background-color: #25b9a5;">IV RCX</th>
+                    <th class="!text-center" style="background-color: #25b9a5;">RV RCX passed</th> -->
+
+                    <!-- <th class="!text-center" style="background-color: #254db9;">IV KCU</th> 
+                    <th class="!text-center" style="background-color: #254db9;">IV RCU</th> 
+                    <th class="!text-center" style="background-color: #254db9;">RV KCU passed</th> 
+                    <th class="!text-center" style="background-color: #254db9;">RV RCU passed</th>  -->
 
                     <th class="!text-center" style="background-color: #41c953;">IV KCK</th> 
                     <th class="!text-center" style="background-color: #41c953;">IV RCK</th> 
@@ -92,6 +105,24 @@
                 {% for daily_data in daily_datas %} 
                 <tr>
                     <td class="!text-center">{{ daily_data.timestamp|date:"Y-m-d" }}</td>
+                    
+                    <!-- KCH and RCH -->
+                    <td class="!text-center">
+                        {{ daily_data.implied_volatility_kc|floatformat:2 }} 
+                        {% if daily_data.implied_volatility_kc %} % {% endif %}
+                    </td>
+                    <td class="!text-center">
+                        {{ daily_data.implied_volatility_rc|floatformat:2 }} 
+                        {% if daily_data.implied_volatility_rc %} % {% endif %}
+                    </td>
+                    <td class="!text-center">
+                        {{ daily_data.realized_volatility_kc_has_passed|yesno:"Yes,No" }} 
+                        {% if daily_data.rv_passed_value_kc %}| {{ daily_data.rv_passed_value_kc|floatformat:2 }}%{% endif %}
+                    </td>
+                    <td class="!text-center">
+                        {{ daily_data.realized_volatility_rc_has_passed|yesno:"Yes,No" }} 
+                        {% if daily_data.rv_passed_value_rc %}| {{ daily_data.rv_passed_value_rc|floatformat:2 }}%{% endif %}
+                    </td>
 
                     <!-- KCZ and RCX -->
                     <td class="!text-center">
@@ -99,18 +130,28 @@
                         {% if daily_data.implied_volatility_kcz %} % {% endif %}
                     </td>
                     <td class="!text-center">
+                        {{ daily_data.implied_volatility_rcf|floatformat:2 }} 
+                        {% if daily_data.implied_volatility_rcf %} % {% endif %}
+                    </td>
+                    <td class="!text-center">
+                        {{ daily_data.realized_volatility_kcz_has_passed|yesno:"Yes,No" }}
+                        {% if daily_data.rv_passed_value_kcz %}| {{ daily_data.rv_passed_value_kcz|floatformat:2 }}%{% endif %}
+                    </td>
+                    <td class="!text-center">
+                        {{ daily_data.realized_volatility_rcf_has_passed|yesno:"Yes,No" }}
+                        {% if daily_data.rv_passed_value_rcf %}| {{ daily_data.rv_passed_value_rcf|floatformat:2 }}%{% endif %}
+                    </td>
+                    <!-- <td class="!text-center">
                         {{ daily_data.implied_volatility_rcx|floatformat:2 }} 
                         {% if daily_data.implied_volatility_rcx %} % {% endif %}
                     </td>
                     <td class="!text-center">
-                        {{ daily_data.realized_volatility_kcz_has_passed|yesno:"Yes,No" }}
-                    </td>
-                    <td class="!text-center">
                         {{ daily_data.realized_volatility_rcx_has_passed|yesno:"Yes,No" }}
-                    </td>
+                        {% if daily_data.rv_passed_value_rcx %}| {{ daily_data.rv_passed_value_rcx|floatformat:2 }}%{% endif %}
+                    </td> -->
 
                     <!-- KCU and RCU -->
-                    <td class="!text-center">
+                    <!-- <td class="!text-center">
                         {{ daily_data.implied_volatility_kcu|floatformat:2 }} 
                         {% if daily_data.implied_volatility_kcu %} % {% endif %}
                     </td>
@@ -125,27 +166,8 @@
                     <td class="!text-center">
                         {{ daily_data.realized_volatility_rcu_has_passed|yesno:"Yes,No" }}
                         {% if daily_data.rv_passed_value_rcu %}| {{ daily_data.rv_passed_value_rcu|floatformat:2 }}%{% endif %}
-                    </td>
-
-                    <!-- KCH and RCH -->
-                    <td class="!text-center">
-                        {{ daily_data.implied_volatility_kc|floatformat:2 }} 
-                        {% if daily_data.implied_volatility_kc %} % {% endif %}
-                    </td>
-                    <td class="!text-center">
-                        {{ daily_data.implied_volatility_rc|floatformat:2 }} 
-                        {% if daily_data.implied_volatility_rc %} % {% endif %}
-                    </td>
-
-                    <td class="!text-center">
-                        {{ daily_data.realized_volatility_kc_has_passed|yesno:"Yes,No" }} 
-                        {% if daily_data.rv_passed_value_kc %}| {{ daily_data.rv_passed_value_kc|floatformat:2 }}%{% endif %}
-                    </td>
-                    <td class="!text-center">
-                        {{ daily_data.realized_volatility_rc_has_passed|yesno:"Yes,No" }} 
-                        {% if daily_data.rv_passed_value_rc %}| {{ daily_data.rv_passed_value_rc|floatformat:2 }}%{% endif %}
-                    </td>
-
+                    </td> -->
+                    
                     <!-- KCK and RCK -->
                     <td class="!text-center">
                         {{ daily_data.implied_volatility_kck|floatformat:2 }} 
@@ -353,6 +375,47 @@
             padding: '2em'
         });
     }
+    async function getBarchartIV(button, product) {
+        const originalText = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = `Đang lấy ${product}...`;
+        try {
+            const response = await fetch(button.dataset.url, {
+                method: 'GET',
+                headers: { 'X-Requested-With': 'XMLHttpRequest' },
+            });
+            const contentType = response.headers.get('Content-Type') || '';
+            if (!response.ok || contentType.includes('application/json')) {
+                let message = `Get ${product} IV thất bại!`;
+                try {
+                    const result = await response.json();
+                    message = result.message || message;
+                } catch (e) {}
+                throw new Error(message);
+            }
+            const disposition = response.headers.get('Content-Disposition') || '';
+            const match = disposition.match(/filename="?([^"]+)"?/);
+            const filename = match ? match[1] : `${product}_options_${new Date().toISOString().split('T')[0]}.xlsx`;
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.style.display = 'none';
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+            showMessageFileExcel(`Get ${product} IV thành công!`, 'success');
+        } catch (error) {
+            console.error('Error:', error);
+            showMessageFileExcel(error.message, 'error');
+        } finally {
+            button.disabled = false;
+            button.innerHTML = originalText;
+        }
+    }
+
     async function exportExcel() {
         const response = await fetch('{% url "daily-iv-export-excel" %}', {
             method: 'GET',
@@ -370,7 +433,7 @@
             const a = document.createElement('a');
             a.style.display = 'none';
             a.href = url;
-            a.download = `daily_ohlc_iv_export_${new Date().toISOString().split('T')[0]}.xlsx`;
+            a.download = `daily_ohlc_iv_export_${new Date().toISOString().split('T')[0]}.csv`;
             document.body.appendChild(a);
             a.click();
             window.URL.revokeObjectURL(url);

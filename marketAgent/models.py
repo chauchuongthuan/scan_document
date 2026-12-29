@@ -53,6 +53,24 @@ class IceRCStockData(models.Model):
     def __str__(self):
         return f"Data for {self.date}"
 
+class IceKCStockData(models.Model):
+    date = models.DateField(unique=True, primary_key=True)
+    bags = models.FloatField(null=True, blank=True)
+    tons = models.FloatField(null=True, blank=True)
+    transition = models.FloatField(null=True, blank=True)
+    passed = models.FloatField(null=True, blank=True)
+    failed = models.FloatField(null=True, blank=True)
+    pending = models.FloatField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta: 
+        verbose_name = 'IceKCStockData'
+        verbose_name_plural = 'IceKCStockData'
+        ordering = ['-created_at']
+        db_table = 'ice_kc_stock_data'
+
+    def __str__(self):
+        return f"Data for {self.date}"
 class GapKCData(models.Model):
     symbol = models.CharField(max_length=20)
     index = models.IntegerField(primary_key=True)

@@ -11,7 +11,7 @@ from io import BytesIO
 import requests
 from datetime import datetime, date, timedelta
 import pandas as pd
-import openpyxl.styles
+import csv
 from django.core.paginator import Paginator
 from django.conf import settings
 
@@ -186,53 +186,26 @@ class ExportIceDataView(APIView):
             
             # 2. Định nghĩa tên file và đường dẫn cục bộ
             timestamp = datetime.now().strftime('%Y_%m_%d_%H_%M')
-            filename = f"ice_data_export_{timestamp}.xlsx"
+            filename = f"ice_data_export_{timestamp}.csv"
             file_path = os.path.join(EXPORT_DIR, filename)
             
-            # 3. Tạo Excel file cục bộ
-            with pd.ExcelWriter(file_path, engine='openpyxl') as writer:
-                # Tương tự như trước, tạo sheet tạm để khởi tạo writer
-                df.to_excel(writer, sheet_name='Temp', index=False)
+            # 3. Tạo CSV file cục bộ
+            with open(file_path, 'w', newline='', encoding='utf-8-sig') as f:
+                writer = csv.writer(f)
                 
-                workbook = writer.book
-                
-                # Xóa sheet mặc định và tạo sheet mới
-                if 'Temp' in workbook.sheetnames:
-                    del workbook['Temp']
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                    
-                worksheet = workbook.create_sheet("SCHEDULE", 0)
-                
-                # Cấu hình Style
-                header_font = openpyxl.styles.Font(bold=True)
-                center_align = openpyxl.styles.Alignment(horizontal='center', vertical='center')
-
-                # Merge dòng 1 và dòng 2: Tiêu đề "SCHEDULE"
-                worksheet.merge_cells('A1:B2') 
-                worksheet['A1'] = 'SCHEDULE'
-                worksheet['A1'].font = header_font
-                worksheet['A1'].alignment = center_align
+                # Dòng 1 và dòng 2: Tiêu đề "SCHEDULE"
+                writer.writerow(['SCHEDULE'])
+                writer.writerow([])
                 
                 # Dòng 3: Headers
                 headers = ['DATE', 'TOTAL IN BAG']
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=3, column=col, value=header)
-                    cell.font = header_font
-                    cell.alignment = center_align
+                writer.writerow(headers)
                 
                 # Ghi dữ liệu
                 if not df.empty:
-                    for r_idx, row_data in enumerate(df.itertuples(), 4):
-                        # Ghi dữ liệu ngày (cột 1)
-                        worksheet.cell(row=r_idx, column=1, value=row_data[1])
-                        # Ghi dữ liệu total_in_bag (cột 2)
-                        worksheet.cell(row=r_idx, column=2, value=row_data[2])
-                        
-                # Tùy chỉnh độ rộng cột
-                worksheet.column_dimensions['A'].width = 15
-                worksheet.column_dimensions['B'].width = 20
+                    for row_data in df.itertuples():
+                        # Ghi dữ liệu ngày (cột 1), total_in_bag (cột 2)
+                        writer.writerow([row_data[1], row_data[2]])
             
             # 4. Tạo đường link công khai (public URL)
             # Cần cấu hình Django để serve MEDIA_URL cho các file trong MEDIA_ROOT

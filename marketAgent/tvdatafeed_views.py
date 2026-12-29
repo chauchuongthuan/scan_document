@@ -10,19 +10,18 @@ import numpy as np
 import re
 import pandas as pd
 import json
-import openpyxl
 from django.shortcuts import render
 from tvDatafeed import TvDatafeed, Interval
 tv = TvDatafeed()
 import datetime
-from chartOHLC.models import OHLCDataKC, OHLCDataRC
+from chartOHLC.models import OHLCDataKC, OHLCDataRC, US10Y_US02YWeekly, VN10Y_VN02YWeekly
 from marketAgent.models import GapKCData, GapRCData
 from django.utils import timezone # Import thư viện timezone của Django
 import pytz
 from django.core.paginator import Paginator
-from django.db.models import Q
-# from dailyOHLC.models import OHLCDataKCZDaily, OHLCDataRCXDaily
-# from coffee.helpers import calculate_and_set_stdev
+from django.db.models import Q, F
+from dailyOHLC.models import OHLCDataKCZDaily, OHLCDataRCFDaily, OHLCDataKCDaily, OHLCDataKC1Daily, OHLCDataRC1Daily, OHLCDataRCDaily
+from coffee.helpers import calculate_and_set_stdev
 class TVGetDatafeedView(View):
     @login_required(login_url="login_cms")
     def post(request):
@@ -32,6 +31,9 @@ class TVGetDatafeedView(View):
                 n_bars_input = request.POST.get('n_bars', 10000)
                 interval_input_text = request.POST.get('interval', '')
                 save_change = request.POST.get('save_change', 'false')
+                save_change_daily = request.POST.get('save_change_daily', 'false')
+                save_change_weekly = request.POST.get('save_change_weekly', 'false')
+
                 if symbol_text == "":
                     return JsonResponse({
                         "status": "error",
@@ -44,33 +46,38 @@ class TVGetDatafeedView(View):
                     interval_input = Interval.in_1_minute
                 elif interval_input_text == "in_5_minute":
                     interval_input = Interval.in_5_minute
+                elif interval_input_text == "in_weekly":
+                    interval_input = Interval.in_weekly
                 elif interval_input_text == "in_monthly":
                     interval_input = Interval.in_monthly
 
-                if symbol_text == "KCH2026":
+                if symbol_text == "KCH2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCH2026":
+                elif symbol_text == "RCH2027":
                     exchange_text = "ICEEUR"
 
-                elif symbol_text == "KCK2026":
+                elif symbol_text == "KCK2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCK2026":
+                elif symbol_text == "RCK2027":
                     exchange_text = "ICEEUR"
                 
-                elif symbol_text == "KCN2026":
+                elif symbol_text == "KCN2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCN2026":
+                elif symbol_text == "RCN2027":
                     exchange_text = "ICEEUR"
 
-                elif symbol_text == "KCU2026":
+                elif symbol_text == "KCU2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCU2026":
+                elif symbol_text == "RCU2027":
                     exchange_text = "ICEEUR"
 
-                elif symbol_text == "KCZ2026":
+                elif symbol_text == "KCZ2027":
                     exchange_text = "ICEUS"
 
-                elif symbol_text == "RCX2026":
+                elif symbol_text == "RCX2027":
+                    exchange_text = "ICEEUR"
+
+                elif symbol_text == "RCF2027":
                     exchange_text = "ICEEUR"
 
                 elif symbol_text == "VNFER":
@@ -82,6 +89,15 @@ class TVGetDatafeedView(View):
                 elif symbol_text == "UKOIL":
                     exchange_text = "TVC"
 
+                elif symbol_text == "CL2!":
+                    exchange_text = "NYMEX"
+                
+                elif symbol_text == "BRN2!":
+                    exchange_text = "ICEEUR"
+
+                elif symbol_text == "BRN2!-CL2!":
+                    exchange_text = "ICEEUR"
+                
                 elif symbol_text == "RC1!":
                     exchange_text = "ICEEUR"
                 elif symbol_text == "RC2!":
@@ -100,6 +116,12 @@ class TVGetDatafeedView(View):
                 
                 elif symbol_text == "BDI":
                     exchange_text = "INDEX"
+
+                elif symbol_text == "US10Y-US02Y":
+                    exchange_text = "TVC"
+
+                elif symbol_text == "VN10Y-VN02Y":
+                    exchange_text = "TVC"
                 else:
                     exchange_text = "ICEUS"
 
@@ -112,6 +134,8 @@ class TVGetDatafeedView(View):
                     n_bars=int(n_bars_input)
                 )
                 
+                # SAVE DATA BY MINUTES
+
                 if save_change == 'true' and df is not None:
                     df = df.reset_index().drop_duplicates(subset=['datetime'], keep='last')
                     # Chuẩn bị danh sách objects
@@ -119,7 +143,7 @@ class TVGetDatafeedView(View):
                     for _, row in df.iterrows():
                         naive_dt = row['datetime']
                         timezone_dt = timezone.make_aware(naive_dt, pytz.timezone('Asia/Ho_Chi_Minh')).replace(microsecond=0)
-                        model_class = OHLCDataKC if symbol_text in ["KCH2026", "KCK2026", "KCU2026", "KCN2026", "KCZ2026"] else OHLCDataRC
+                        model_class = OHLCDataKC if symbol_text in ["KCH2027", "KCK2027", "KCU2027", "KCN2027", "KCZ2027"] else OHLCDataRC
                         objs.append(model_class(
                             symbol=symbol_text,
                             timestamp=timezone_dt,
@@ -139,62 +163,95 @@ class TVGetDatafeedView(View):
                             unique_fields=['symbol', 'timestamp'],
                             update_fields=['open', 'high', 'low', 'close', 'volume']
                         )
-                # if save_change == 'true':
-                #     if df is not None:
-                #         df = df.reset_index()
-                #         # Sắp xếp theo thời gian tăng dần để đảm bảo tính toán đúng trình tự
-                #         df = df.sort_values('datetime')
+
+                # USE WHEN CREATE NEW OHLC DATA DAILY (SAVE DATA BY DAILY)
+
+                if save_change_daily == 'true' and interval_input_text == 'in_daily':
+                    if df is not None:
+                        df = df.reset_index()
+                        # Sắp xếp theo thời gian tăng dần để đảm bảo tính toán đúng trình tự
+                        df = df.sort_values('datetime')
                         
-                #         # Xác định Model dựa trên symbol_text
-                #         model_class = None
-                #         if symbol_text == "KCZ2026":
-                #             model_class = OHLCDataKCZDaily
-                #         elif symbol_text == "RCX2026":
-                #             model_class = OHLCDataRCXDaily
+                        # Xác định Model dựa trên symbol_text
+                        model_class = None
+                        if symbol_text == "KC1!":
+                            model_class = OHLCDataKC1Daily
+                        elif symbol_text == "RC1!":
+                            model_class = OHLCDataRC1Daily
 
-                #         if model_class:
-                #             for _, row in df.iterrows():
-                #                 naive_dt = row['datetime']
-                #                 timezone_dt = timezone.make_aware(naive_dt, pytz.timezone('Asia/Ho_Chi_Minh'))
+                        if model_class:
+                            for _, row in df.iterrows():
+                                naive_dt = row['datetime']
+                                timezone_dt = timezone.make_aware(naive_dt, pytz.timezone('Asia/Ho_Chi_Minh'))
                                 
-                #                 # Tìm bản ghi gần nhất có timestamp nhỏ hơn ngày đang xử lý
-                #                 prev_record = model_class.objects.filter(
-                #                     timestamp__lt=timezone_dt
-                #                 ).order_by('-timestamp').first()
+                                # Tìm bản ghi gần nhất có timestamp nhỏ hơn ngày đang xử lý
+                                prev_record = model_class.objects.filter(
+                                    timestamp__lt=timezone_dt
+                                ).order_by('-timestamp').first()
 
-                #                 # Tính toán Volatility
-                #                 if prev_record:
-                #                     v_open = (row['open'] / prev_record.open) - 1
-                #                     v_high = (row['high'] / prev_record.high) - 1
-                #                     v_low = (row['low'] / prev_record.low) - 1
-                #                     v_close = (row['close'] / prev_record.close) - 1
-                #                 else:
-                #                     # Nếu là bản ghi đầu tiên, để giá trị mặc định là 0 hoặc None
-                #                     v_open = v_high = v_low = v_close = 0
+                                # Tính toán Volatility
+                                if prev_record:
+                                    v_open = (row['open'] / prev_record.open) - 1
+                                    v_high = (row['high'] / prev_record.high) - 1
+                                    v_low = (row['low'] / prev_record.low) - 1
+                                    v_close = (row['close'] / prev_record.close) - 1
+                                else:
+                                    # Nếu là bản ghi đầu tiên, để giá trị mặc định là 0 hoặc None
+                                    v_open = v_high = v_low = v_close = 0
 
-                #                 # Update hoặc Create bản ghi
-                #                 obj, created = model_class.objects.update_or_create(
-                #                     timestamp=timezone_dt,
-                #                     defaults={
-                #                         'open': row['open'], 
-                #                         'high': row['high'],
-                #                         'low': row['low'], 
-                #                         'close': row['close'],
-                #                         'volatility_open': v_open,
-                #                         'volatility_high': v_high,
-                #                         'volatility_low': v_low,
-                #                         'volatility_close': v_close,
-                #                     }
-                #                 )
+                                # Update hoặc Create bản ghi
+                                obj, created = model_class.objects.update_or_create(
+                                    timestamp=timezone_dt,
+                                    defaults={
+                                        'open': row['open'], 
+                                        'high': row['high'],
+                                        'low': row['low'], 
+                                        'close': row['close'],
+                                        'volatility_open': v_open,
+                                        'volatility_high': v_high,
+                                        'volatility_low': v_low,
+                                        'volatility_close': v_close,
+                                    }
+                                )
                                 
-                #                 # Tính toán và gán STDEV (hàm này sẽ lưu record sau khi tính)
-                #                 calculate_and_set_stdev(obj)
-                #                 obj.save()
+                                # Tính toán và gán STDEV (hàm này sẽ lưu record sau khi tính)
+                                calculate_and_set_stdev(obj)
+                                obj.save()
+                
+                # USE FOR US10Y-US02Y AND VN10Y-VN02Y WEEKLY
+                
+                if save_change_weekly == 'true' and df is not None:
+                    df = df.reset_index().drop_duplicates(subset=['datetime'], keep='last')
+                    # Chuẩn bị danh sách objects
+                    objs = []
+                    for _, row in df.iterrows():
+                        naive_dt = row['datetime']
+                        timezone_dt = timezone.make_aware(naive_dt, pytz.timezone('Asia/Ho_Chi_Minh')).replace(microsecond=0)
+                        model_class = US10Y_US02YWeekly if symbol_text in ["US10Y-US02Y"] else VN10Y_VN02YWeekly
+                        objs.append(model_class(
+                            symbol=symbol_text,
+                            timestamp=timezone_dt,
+                            open=round(float(row['open']), 3),
+                            high=round(float(row['high']), 3),
+                            low=round(float(row['low']), 3),
+                            close=round(float(row['close']), 3),
+                            volume=row['volume']
+                        ))
+
+                    # Thực hiện upsert (update if conflict) hàng loạt
+                    if objs:
+                        model_class = objs[0].__class__
+                        model_class.objects.bulk_create(
+                            objs,
+                            update_conflicts=True,
+                            unique_fields=['symbol', 'timestamp'],
+                            update_fields=['open', 'high', 'low', 'close', 'volume']
+                        )
                         
-                output_file = f"data_{symbol_text}_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+                output_file = f"data_{symbol_text}_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
                 output_path = os.path.join(settings.MEDIA_ROOT, 'tvdatafeed', output_file)
                 os.makedirs(os.path.dirname(output_path), exist_ok=True)
-                df.to_excel(output_path)
+                df.to_csv(output_path, encoding='utf-8-sig')
                 return JsonResponse({
                     "status": "success",
                     "message": "Created successfully",
@@ -248,7 +305,6 @@ def is_gap_filled_by_intervals(gap_low, gap_high, future_df):
             return True
 
     return False
-
 
 def check_gap_fill_details(gap_low, gap_high, future_df):
     """
@@ -309,25 +365,27 @@ class TVUnfilledGapView(View):
                         "message": "Symbol is required"
                     }, status=400)
 
-                if symbol_text == "KCH2026":
+                if symbol_text == "KCH2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCH2026":
+                elif symbol_text == "RCH2027":
                     exchange_text = "ICEEUR"
-                elif symbol_text == "KCK2026":
+                elif symbol_text == "KCK2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCK2026":
+                elif symbol_text == "RCK2027":
                     exchange_text = "ICEEUR"
-                elif symbol_text == "KCN2026":
+                elif symbol_text == "KCN2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCN2026":
+                elif symbol_text == "RCN2027":
                     exchange_text = "ICEEUR"
-                elif symbol_text == "KCU2026":
+                elif symbol_text == "KCU2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCU2026":
+                elif symbol_text == "RCU2027":
                     exchange_text = "ICEEUR"
-                elif symbol_text == "KCZ2026":
+                elif symbol_text == "KCZ2027":
                     exchange_text = "ICEUS"
-                elif symbol_text == "RCX2026":
+                elif symbol_text == "RCF2027":
+                    exchange_text = "ICEEUR"
+                elif symbol_text == "RCX2027":
                     exchange_text = "ICEEUR"
                 elif symbol_text == "KC1!":
                     exchange_text = "ICEUS"
@@ -460,10 +518,10 @@ class TVUnfilledGapView(View):
 
                 unfilled = [g for g in gaps if g["filled"] == False]
                 unfilled_gaps = pd.DataFrame(unfilled)
-                output_file = f"unfilled_gaps_{symbol_text}_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+                output_file = f"unfilled_gaps_{symbol_text}_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
                 output_path = os.path.join(settings.MEDIA_ROOT, 'tvdatafeed', output_file)
                 os.makedirs(os.path.dirname(output_path), exist_ok=True)
-                unfilled_gaps.to_excel(output_path, index=False)
+                unfilled_gaps.to_csv(output_path, index=False, encoding='utf-8-sig')
 
                 return JsonResponse({
                     "status": "success",
@@ -487,12 +545,25 @@ class GapKCDataView:
         per_page = request.GET.get('per_page', 50)
 
         datas = GapKCData.objects.all().order_by('-timestamp')
+
+        # Lấy tham số filter (giữ tên biến ví dụ là 'gap_status')
+        gap_status = request.GET.get('gap_status') or request.POST.get('gap_status', '')
+
+        if gap_status == 'False':
+            # Các gap chưa đóng
+            datas = datas.filter(filled=False)
+        elif gap_status == 'In day':
+            # Đóng gap trong ngày (filled = True và time_filled cùng ngày timestamp)
+            datas = datas.filter(filled=True, time_filled__date=F('timestamp__date'))
+        elif gap_status == 'Another day':
+            # Đóng gap khác ngày (filled = True và time_filled khác ngày timestamp)
+            datas = datas.filter(filled=True).exclude(time_filled__date=F('timestamp__date'))
               
         paginator = Paginator(datas, per_page)
         page_number = request.GET.get('page')
         page_obj = paginator.get_page(page_number)
 
-        return render(request, 'market-agent/gap_kc_list.html', {'datas': page_obj, 'per_page_options': per_page_options, 'per_page': int(per_page),})
+        return render(request, 'market-agent/gap_kc_list.html', {'datas': page_obj, 'per_page_options': per_page_options, 'per_page': int(per_page), 'gap_status': gap_status})
 
     @login_required(login_url="login_cms")
     def export_excel(request):
@@ -537,10 +608,10 @@ class GapKCDataView:
                 })
             
             df = pd.DataFrame(data_export)
-            output_file = f"gap_kc_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            output_file = f"gap_kc_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             output_path = os.path.join(settings.MEDIA_ROOT, 'tvdatafeed', output_file)
             os.makedirs(os.path.dirname(output_path), exist_ok=True)
-            df.to_excel(output_path, index=False)
+            df.to_csv(output_path, index=False, encoding='utf-8-sig')
             return JsonResponse({
                 "status": "success",
                 "message": "Export Excel thành công",
@@ -561,12 +632,24 @@ class GapRCDataView:
         per_page = request.GET.get('per_page', 50)
 
         datas = GapRCData.objects.all().order_by('-timestamp')
+
+        # Lấy tham số filter (giữ tên biến ví dụ là 'gap_status')
+        gap_status = request.GET.get('gap_status') or request.POST.get('gap_status', '')
+
+        if gap_status == 'False':
+            # Các gap chưa đóng
+            datas = datas.filter(filled=False)
+        elif gap_status == 'In day':
+            # Đóng gap trong ngày (filled = True và time_filled cùng ngày timestamp)
+            datas = datas.filter(filled=True, time_filled__date=F('timestamp__date'))
+        elif gap_status == 'Another day':
+            # Đóng gap khác ngày (filled = True và time_filled khác ngày timestamp)
+            datas = datas.filter(filled=True).exclude(time_filled__date=F('timestamp__date'))
               
         paginator = Paginator(datas, per_page)
         page_number = request.GET.get('page')
         page_obj = paginator.get_page(page_number)
-
-        return render(request, 'market-agent/gap_rc_list.html', {'datas': page_obj, 'per_page_options': per_page_options, 'per_page': int(per_page),})
+        return render(request, 'market-agent/gap_rc_list.html', {'datas': page_obj, 'per_page_options': per_page_options, 'per_page': int(per_page), 'gap_status': gap_status})
 
     @login_required(login_url="login_cms")
     def export_excel(request):
@@ -611,10 +694,10 @@ class GapRCDataView:
                 })
             
             df = pd.DataFrame(data_export)
-            output_file = f"gap_rc_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            output_file = f"gap_rc_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             output_path = os.path.join(settings.MEDIA_ROOT, 'tvdatafeed', output_file)
             os.makedirs(os.path.dirname(output_path), exist_ok=True)
-            df.to_excel(output_path, index=False)
+            df.to_csv(output_path, index=False, encoding='utf-8-sig')
             return JsonResponse({
                 "status": "success",
                 "message": "Export Excel thành công",

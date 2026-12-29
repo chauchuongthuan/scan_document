@@ -6,16 +6,18 @@ from django.contrib import messages
 from django.urls import reverse
 from django.utils.text import slugify
 
-from .models import OHLCDataKCDaily, OHLCDataRCDaily, OHLCDataKCKDaily, OHLCDataRCKDaily, OHLCDataKCNDaily, OHLCDataRCNDaily, OHLCDataKCUDaily, OHLCDataRCUDaily, OHLCDataKCZDaily, OHLCDataRCXDaily, ImpliedVolatility
+from .models import OHLCDataKCDaily, OHLCDataRCDaily, OHLCDataKCKDaily, OHLCDataRCKDaily, OHLCDataKCNDaily, OHLCDataRCNDaily, OHLCDataKCUDaily, OHLCDataRCUDaily, OHLCDataKCZDaily, OHLCDataRCFDaily, OHLCDataRCXDaily, ImpliedVolatility
 from django.utils import timezone
 import os
 from django.core.files.storage import default_storage
 from django.contrib.auth.decorators import login_required
 import pandas as pd
 import json
-import openpyxl
+import csv
 from django.utils import timezone
 import datetime
+import io
+import re
 from coffee.helpers import calculate_and_set_stdev
 class OHLCDataKCDailyView:
     @login_required(login_url="login_cms")
@@ -104,12 +106,15 @@ class OHLCDataKCDailyView:
                 file_path = os.path.join(default_storage.location, temp_file_path)
 
                 # Read Excel file
-                df = pd.read_excel(
-                    file_path,
-                    header=0,
-                    engine='openpyxl',
-                    engine_kwargs={'data_only': True} 
-                )
+                if str(excel_file.name).lower().endswith('.csv'):
+                    df = pd.read_csv(file_path, header=0, encoding='utf-8-sig')
+                else:
+                    df = pd.read_excel(
+                        file_path,
+                        header=0,
+                        engine='openpyxl',
+                        engine_kwargs={'data_only': True} 
+                    )
 
                 df.columns = df.columns.str.strip().str.title()
                 expected_columns = [
@@ -245,39 +250,27 @@ class OHLCDataKCDailyView:
             df = pd.DataFrame(data)
             # Tạo HTTP response
             response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                content_type='text/csv; charset=utf-8',
             )
-            filename = f"kc_daily_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            filename = f"daily_ohlc_kch_export_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("Data", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Dòng 3: Headers
-                headers = [
-                    'Date', 'Open', 'High', 'Low', 'Close', 
-                    'Volatility open', 'Volatility high', 'Volatility low', 'Volatility close',
-                    'STDEV open', 'STDEV high', 'STDEV low', 'STDEV close'
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=1, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 2)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 2):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Tạo CSV file (UTF-8 BOM để Excel hiển thị đúng)
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            
+            # Headers
+            headers = [
+                'Date', 'Open', 'High', 'Low', 'Close', 
+                'Volatility open', 'Volatility high', 'Volatility low', 'Volatility close',
+                'STDEV open', 'STDEV high', 'STDEV low', 'STDEV close'
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             
@@ -389,12 +382,15 @@ class OHLCDataRCDailyView:
                 file_path = os.path.join(default_storage.location, temp_file_path)
 
                 # Read Excel file
-                df = pd.read_excel(
-                    file_path,
-                    header=0,
-                    engine='openpyxl',
-                    engine_kwargs={'data_only': True} 
-                )
+                if str(excel_file.name).lower().endswith('.csv'):
+                    df = pd.read_csv(file_path, header=0, encoding='utf-8-sig')
+                else:
+                    df = pd.read_excel(
+                        file_path,
+                        header=0,
+                        engine='openpyxl',
+                        engine_kwargs={'data_only': True} 
+                    )
 
                 df.columns = df.columns.str.strip().str.title()
                 expected_columns = [
@@ -521,48 +517,36 @@ class OHLCDataRCDailyView:
                     'Volatility high': rc_daily_data.volatility_high,
                     'Volatility low': rc_daily_data.volatility_low,
                     'Volatility close': rc_daily_data.volatility_close,
-                    'STDEV open': kc_daily_data.stdev_vol_open_20_days if kc_daily_data.stdev_vol_open_20_days is not None else '',
-                    'STDEV high': kc_daily_data.stdev_vol_high_20_days if kc_daily_data.stdev_vol_high_20_days is not None else '',
-                    'STDEV low': kc_daily_data.stdev_vol_low_20_days if kc_daily_data.stdev_vol_low_20_days is not None else '',
-                    'STDEV close': kc_daily_data.stdev_vol_close_20_days if kc_daily_data.stdev_vol_close_20_days is not None else ''
+                    'STDEV open': rc_daily_data.stdev_vol_open_20_days if rc_daily_data.stdev_vol_open_20_days is not None else '',
+                    'STDEV high': rc_daily_data.stdev_vol_high_20_days if rc_daily_data.stdev_vol_high_20_days is not None else '',
+                    'STDEV low': rc_daily_data.stdev_vol_low_20_days if rc_daily_data.stdev_vol_low_20_days is not None else '',
+                    'STDEV close': rc_daily_data.stdev_vol_close_20_days if rc_daily_data.stdev_vol_close_20_days is not None else ''
                 })
             
             df = pd.DataFrame(data)
             # Tạo HTTP response
             response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                content_type='text/csv; charset=utf-8',
             )
-            filename = f"rc_daily_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            filename = f"daily_ohlc_rch_export_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("Data", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Dòng 3: Headers
-                headers = [
-                    'Date', 'Open', 'High', 'Low', 'Close', 
-                    'Volatility open', 'Volatility high', 'Volatility low', 'Volatility close',
-                    'STDEV open', 'STDEV high', 'STDEV low', 'STDEV close',
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=1, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 2)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 2):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Tạo CSV file (UTF-8 BOM để Excel hiển thị đúng)
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            
+            # Headers
+            headers = [
+                'Date', 'Open', 'High', 'Low', 'Close', 
+                'Volatility open', 'Volatility high', 'Volatility low', 'Volatility close',
+                'STDEV open', 'STDEV high', 'STDEV low', 'STDEV close',
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             
@@ -620,9 +604,13 @@ class ImpliedVolatilityView:
 
             data.implied_volatility_kcz = data.implied_volatility_kcz * 100 if data.implied_volatility_kcz is not None else None
 
+            data.implied_volatility_rcf = data.implied_volatility_rcf * 100 if data.implied_volatility_rcf is not None else None
+
             data.implied_volatility_rcx = data.implied_volatility_rcx * 100 if data.implied_volatility_rcx is not None else None
 
             data.rv_passed_value_kcz = data.rv_passed_value_kcz * 100 if data.rv_passed_value_kcz is not None else None
+
+            data.rv_passed_value_rcf = data.rv_passed_value_rcf * 100 if data.rv_passed_value_rcf is not None else None
 
             data.rv_passed_value_rcx = data.rv_passed_value_rcx * 100 if data.rv_passed_value_rcx is not None else None
         
@@ -654,6 +642,8 @@ class ImpliedVolatilityView:
 
                 implied_volatility_kcz = round(float(request.POST.get('implied_volatility_kcz')) / 100, 4) if request.POST.get('implied_volatility_kcz') else None
 
+                implied_volatility_rcf = round(float(request.POST.get('implied_volatility_rcf')) / 100, 4) if request.POST.get('implied_volatility_rcf') else None
+
                 implied_volatility_rcx = round(float(request.POST.get('implied_volatility_rcx')) / 100, 4) if request.POST.get('implied_volatility_rcx') else None
 
                 rc_passed = False
@@ -670,6 +660,8 @@ class ImpliedVolatilityView:
 
                 kcz_passed = False
 
+                rcf_passed = False
+
                 rcx_passed = False
 
                 rv_passed_value_rc = None
@@ -685,6 +677,8 @@ class ImpliedVolatilityView:
                 rv_passed_value_rcu = None
 
                 rv_passed_value_kcz = None
+
+                rv_passed_value_rcf = None
 
                 rv_passed_value_rcx = None
 
@@ -843,6 +837,22 @@ class ImpliedVolatilityView:
                         if any(v is not None and v > implied_volatility_rcx for v in stdev_values_rcx):
                             rcx_passed = True
                             rv_passed_value_rcx = max(v for v in stdev_values_rcx if v is not None) - implied_volatility_rcx
+
+                # Kiểm tra điều kiện cho RCF (Robusta Coffee Jan)
+                if implied_volatility_rcf:
+                    ohlc_rcf = OHLCDataRCFDaily.objects.filter(timestamp__date=input_date).first()
+                    if ohlc_rcf:
+                        # Lấy tất cả các chỉ số STDEV, lọc bỏ giá trị None
+                        stdev_values_rcf = [
+                            ohlc_rcf.stdev_vol_open_20_days,
+                            ohlc_rcf.stdev_vol_high_20_days,
+                            ohlc_rcf.stdev_vol_low_20_days,
+                            ohlc_rcf.stdev_vol_close_20_days
+                        ]
+                        # Nếu bất kỳ giá trị STDEV nào > implied_volatility_rcf
+                        if any(v is not None and v > implied_volatility_rcf for v in stdev_values_rcf):
+                            rcf_passed = True
+                            rv_passed_value_rcf = max(v for v in stdev_values_rcf if v is not None) - implied_volatility_rcf
                 iv_daily = ImpliedVolatility(
                     timestamp=input_date,
                     implied_volatility_rc=implied_volatility_rc,
@@ -858,6 +868,8 @@ class ImpliedVolatilityView:
                     implied_volatility_rcu=implied_volatility_rcu,
 
                     implied_volatility_kcz=implied_volatility_kcz,
+
+                    implied_volatility_rcf=implied_volatility_rcf,
 
                     implied_volatility_rcx=implied_volatility_rcx,
 
@@ -875,6 +887,8 @@ class ImpliedVolatilityView:
 
                     realized_volatility_kcz_has_passed=kcz_passed,
 
+                    realized_volatility_rcf_has_passed=rcf_passed,
+
                     realized_volatility_rcx_has_passed=rcx_passed,
                     
                     rv_passed_value_rc=rv_passed_value_rc,
@@ -890,6 +904,8 @@ class ImpliedVolatilityView:
                     rv_passed_value_rcu=rv_passed_value_rcu,
 
                     rv_passed_value_kcz=rv_passed_value_kcz,
+
+                    rv_passed_value_rcf=rv_passed_value_rcf,
 
                     rv_passed_value_rcx=rv_passed_value_rcx,
                 )
@@ -920,12 +936,15 @@ class ImpliedVolatilityView:
                 file_path = os.path.join(default_storage.location, temp_file_path)
 
                 # Read Excel file
-                df = pd.read_excel(
-                    file_path,
-                    header=0,
-                    engine='openpyxl',
-                    engine_kwargs={'data_only': True} 
-                )
+                if str(excel_file.name).lower().endswith('.csv'):
+                    df = pd.read_csv(file_path, header=0, encoding='utf-8-sig')
+                else:
+                    df = pd.read_excel(
+                        file_path,
+                        header=0,
+                        engine='openpyxl',
+                        engine_kwargs={'data_only': True} 
+                    )
 
                 df.columns = df.columns.str.strip()
                 expected_columns = [
@@ -1042,43 +1061,32 @@ class ImpliedVolatilityView:
                     'KCU': iv_daily_data.implied_volatility_kcu * 100 if iv_daily_data.implied_volatility_kcu else "",
                     'RCU': iv_daily_data.implied_volatility_rcu * 100 if iv_daily_data.implied_volatility_rcu else "",
                     'KCZ': iv_daily_data.implied_volatility_kcz * 100 if iv_daily_data.implied_volatility_kcz else "",
+                    'RCF': iv_daily_data.implied_volatility_rcf * 100 if iv_daily_data.implied_volatility_rcf else "",
                     'RCX': iv_daily_data.implied_volatility_rcx * 100 if iv_daily_data.implied_volatility_rcx else "",
                 })
             
             df = pd.DataFrame(data)
             # Tạo HTTP response
             response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                content_type='text/csv; charset=utf-8',
             )
-            filename = f"iv_daily_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            filename = f"iv_daily_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("Data", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Dòng 3: Headers
-                headers = [
-                    'Date', 'KCH', 'RCH', 'KCK', 'RCK', 'KCN', 'RCN', 'KCU', 'RCU', 'KCZ', 'RCX'
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=1, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 2)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 2):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Tạo CSV file (UTF-8 BOM để Excel hiển thị đúng)
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            
+            # Headers
+            headers = [
+                'Date', 'KCH', 'RCH', 'KCK', 'RCK', 'KCN', 'RCN', 'KCU', 'RCU', 'KCZ', 'RCF', 'RCX'
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             
@@ -1104,6 +1112,54 @@ class ImpliedVolatilityView:
                     'message': f'Lỗi khi xóa dữ liệu IV: {str(e)}',
                 }, status=400)
 
+    @login_required(login_url="login_cms")
+    def export_barchart_options(request, product):
+        """Dùng Playwright vào Barchart, lấy 2 bảng Calls + Puts và export ra 1 file xlsx.
+
+        product: 'RM' (Robusta) hoặc 'KC' (Arabica) - tương ứng nút "Get RM IV" / "Get KC IV".
+        """
+        # ===== ĐỔI LINK THỦ CÔNG TẠI ĐÂY KHI CẦN (ví dụ chuyển sang kỳ hạn khác) =====
+        BARCHART_URLS = {
+            'RM': 'https://www.barchart.com/futures/quotes/RMH27/options/mar-27?futuresOptionsView=merged&moneyness=allRows',
+            'KC': 'https://www.barchart.com/futures/quotes/KCH27/options/mar-27?futuresOptionsView=merged&moneyness=allRows',
+        }
+        # ==========================================================================
+
+        product = (product or '').upper()
+        url = BARCHART_URLS.get(product)
+        if not url:
+            return JsonResponse({
+                'status': 'error',
+                'message': f'Không hỗ trợ mã {product}. Chỉ có: {", ".join(BARCHART_URLS.keys())}'
+            }, status=400)
+
+        try:
+            rows = scrape_barchart_options(url)
+            if not rows:
+                return JsonResponse({
+                    'status': 'error',
+                    'message': 'Không lấy được dữ liệu từ Barchart (bảng rỗng hoặc trang bị chặn).'
+                }, status=400)
+
+            match = re.search(r'/quotes/([^/]+)/options', url)
+            contract = match.group(1).upper() if match else product
+            content = build_barchart_options_excel(rows, sheet_name=f'{contract} Options')
+
+            filename = f"{contract}_options_{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            response = HttpResponse(
+                content,
+                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            )
+            response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            response['Access-Control-Expose-Headers'] = 'Content-Disposition'
+            return response
+        except Exception as e:
+            print("Barchart scrape error:", str(e))
+            return JsonResponse({
+                'status': 'error',
+                'message': f'Lấy dữ liệu {product} từ Barchart thất bại: {str(e)}'
+            }, status=400)
+
 class OpenGapView:
     @login_required(login_url="login_cms")
     def calculate_open_gap(request):
@@ -1126,6 +1182,8 @@ class OpenGapView:
                 last_data = OHLCDataRCUDaily.objects.order_by('-timestamp').first()
             elif symbol == 'KCZ':
                 last_data = OHLCDataKCZDaily.objects.order_by('-timestamp').first()
+            elif symbol == 'RCF':
+                last_data = OHLCDataRCFDaily.objects.order_by('-timestamp').first()
             elif symbol == 'RCX':
                 last_data = OHLCDataRCXDaily.objects.order_by('-timestamp').first()
 
@@ -1145,6 +1203,326 @@ class OpenGapView:
             })
 
         return render(request, 'daily_datas/open_gap.html')
+
+
+# ===================== Barchart options scraper (Playwright) =====================
+# Thứ tự cột trong file Excel (đã bỏ cột Links). Key = field Barchart dùng cho từng cột.
+BARCHART_OPTION_COLUMNS = [
+    ('strike', 'Strike'),
+    ('openPrice', 'Open'),
+    ('highPrice', 'High'),
+    ('lowPrice', 'Low'),
+    ('lastPrice', 'Latest'),
+    ('priceChange', 'Change'),
+    ('bidPrice', 'Bid'),
+    ('askPrice', 'Ask'),
+    ('volume', 'Volume'),
+    ('openInterest', 'Open Int'),
+    ('premium', 'Premium'),
+    ('tradeTime', 'Time'),
+]
+# Các giá trị hiển thị trên web sẽ để trống trong Excel
+BARCHART_BLANK_VALUES = {'', 'n/a', 'na', 'unch', '-', '--'}
+BARCHART_USER_AGENT = (
+    'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+    '(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+)
+
+
+def _barchart_to_number(text):
+    """'1,900C' -> 1900, '989s' -> 989, '+32' -> 32, '12.50' -> 12.5. Không parse được thì trả về text."""
+    cleaned = text.replace(',', '').replace('+', '').strip()
+    cleaned = re.sub(r'[A-Za-z]+$', '', cleaned)
+    try:
+        number = float(cleaned)
+    except ValueError:
+        return text
+    return int(number) if number.is_integer() else number
+
+
+def _barchart_clean_value(field, formatted, raw=None):
+    text = '' if formatted is None else str(formatted).strip()
+    if text.lower() in BARCHART_BLANK_VALUES:
+        return None
+    if field == 'tradeTime':
+        return text  # giữ nguyên như trên web, ví dụ '12/24/26' hoặc '10:35 ET'
+    if isinstance(raw, (int, float)) and not isinstance(raw, bool):
+        return int(raw) if float(raw).is_integer() else raw
+    return _barchart_to_number(text)
+
+
+def _barchart_build_row(option_type, item, raw=None):
+    raw = raw or {}
+    row = {'Type': option_type}
+    for field, column in BARCHART_OPTION_COLUMNS:
+        row[column] = _barchart_clean_value(field, item.get(field), raw.get(field))
+    return row
+
+
+def scrape_barchart_options(url, timeout_ms=60000, headless=True):
+    """Mở trang options của Barchart bằng Playwright và trả về list các dòng (Calls trước, Puts sau).
+
+    Trang Barchart render 2 bảng Calls/Puts bằng web component <bc-data-grid> (Shadow DOM),
+    dữ liệu được trang tự tải qua XHR `proxies/core-api/v1/quotes/get`. Ta bắt response đó
+    (chính là dữ liệu hiển thị trên 2 bảng); nếu không bắt được thì fallback đọc trực tiếp DOM.
+    """
+    from playwright.sync_api import sync_playwright, TimeoutError as PlaywrightTimeoutError
+
+    def is_options_response(resp):
+        return '/proxies/core-api/v1/quotes/get' in resp.url and 'futures.options' in resp.url
+
+    rows = []
+    with sync_playwright() as p:
+        browser = p.chromium.launch(headless=headless)
+        try:
+            context = browser.new_context(
+                viewport={'width': 1440, 'height': 900},
+                locale='en-US',
+                user_agent=BARCHART_USER_AGENT,
+            )
+            page = context.new_page()
+
+            api_data = None
+            try:
+                with page.expect_response(is_options_response, timeout=timeout_ms) as resp_info:
+                    page.goto(url, wait_until='domcontentloaded', timeout=timeout_ms)
+                api_data = resp_info.value.json()
+            except PlaywrightTimeoutError:
+                api_data = None
+
+            groups = (api_data or {}).get('data') or {}
+            if isinstance(groups, dict) and (groups.get('Call') or groups.get('Put')):
+                for option_type in ('Call', 'Put'):
+                    for item in groups.get(option_type) or []:
+                        rows.append(_barchart_build_row(option_type, item, item.get('raw')))
+                return rows
+
+            # ---- Fallback: đọc 2 bảng trong Shadow DOM ----
+            page.wait_for_function(
+                """() => [...document.querySelectorAll('bc-data-grid')]
+                    .filter(g => g.shadowRoot && g.shadowRoot.querySelectorAll('.row').length > 1).length >= 2""",
+                timeout=timeout_ms,
+            )
+            page.wait_for_timeout(1500)
+            fields = [field for field, _ in BARCHART_OPTION_COLUMNS]
+            tables = page.evaluate(
+                """(fields) => {
+                    const deepText = (el) => {
+                        let txt = (el.innerText || el.textContent || '').trim();
+                        if (txt) return txt;
+                        for (const child of el.querySelectorAll('*')) {
+                            if (child.shadowRoot) {
+                                txt = (child.shadowRoot.textContent || '').trim();
+                                if (txt) return txt;
+                            }
+                        }
+                        return '';
+                    };
+                    return [...document.querySelectorAll('bc-data-grid')].slice(0, 2).map(grid => {
+                        const root = grid.shadowRoot;
+                        return [...root.querySelectorAll('.row')].map(row => {
+                            const item = {};
+                            for (const cell of row.children) {
+                                const field = fields.find(f => cell.classList.contains(f));
+                                if (field) item[field] = deepText(cell);
+                            }
+                            return item;
+                        }).filter(item => item.strike);
+                    });
+                }""",
+                fields,
+            )
+            for option_type, items in zip(('Call', 'Put'), tables):
+                for item in items:
+                    rows.append(_barchart_build_row(option_type, item))
+        finally:
+            browser.close()
+    return rows
+
+
+def build_barchart_options_excel(rows, sheet_name='Options'):
+    """Tạo file xlsx (bytes) gồm 2 sheet:
+
+    1. `<CONTRACT> Options`: Calls + Puts gộp 1 bảng, thêm cột Probability = Open Int / TOTAL Open Int,
+       cuối bảng có dòng TOTAL (cách 1 dòng trống) = SUM(Open Int).
+    2. `Summary`: tổng Probability theo Strike cho Call (F:G), Put (I:J), Net = Call - Put (L:M),
+       kèm line chart Net theo Strike.
+    Toàn bộ số liệu tổng hợp đều là công thức Excel nên sửa data ở sheet Options sẽ tự cập nhật.
+    """
+    from openpyxl import Workbook
+    from openpyxl.chart import LineChart, Reference
+    from openpyxl.chart.axis import ChartLines
+    from openpyxl.chart.series import SeriesLabel
+    from openpyxl.chart.shapes import GraphicalProperties
+    from openpyxl.chart.text import RichText
+    from openpyxl.drawing.line import LineProperties
+    from openpyxl.drawing.text import CharacterProperties, Paragraph, ParagraphProperties, RichTextProperties
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.utils import get_column_letter, quote_sheetname
+
+    columns = ['Type'] + [column for _, column in BARCHART_OPTION_COLUMNS] + ['Probability']
+    col_idx = {name: idx for idx, name in enumerate(columns, start=1)}
+    type_col = get_column_letter(col_idx['Type'])          # A
+    strike_col = get_column_letter(col_idx['Strike'])      # B
+    oi_col = get_column_letter(col_idx['Open Int'])        # K
+    prob_col = get_column_letter(col_idx['Probability'])   # N
+
+    sheet_name = re.sub(r'[\\/*?:\[\]]', '', sheet_name)[:31] or 'Options'
+    header_font = Font(bold=True)
+    header_fill = PatternFill(start_color='DBEAFE', end_color='DBEAFE', fill_type='solid')
+    header_align = Alignment(horizontal='center')
+    thin = Side(style='thin')
+    header_border = Border(left=thin, right=thin, top=thin, bottom=thin)
+    percent_fmt = '0.0%'
+
+    wb = Workbook()
+
+    # ======================= Sheet 1: <CONTRACT> Options =======================
+    ws = wb.active
+    ws.title = sheet_name
+    for idx, name in enumerate(columns, start=1):
+        cell = ws.cell(row=1, column=idx, value=name)
+        cell.font = header_font
+        cell.fill = header_fill
+        cell.alignment = header_align
+        cell.border = header_border
+
+    first_row = 2
+    last_row = first_row + len(rows) - 1
+    total_row = last_row + 2  # chừa 1 dòng trống giống file mẫu
+    for r, row in enumerate(rows, start=first_row):
+        for name in columns[:-1]:
+            value = row.get(name)
+            if value is not None and not (isinstance(value, float) and pd.isna(value)):
+                ws.cell(row=r, column=col_idx[name], value=value)
+        prob_cell = ws.cell(row=r, column=col_idx['Probability'],
+                            value=f'=IFERROR({oi_col}{r}/${oi_col}${total_row},0)')
+        prob_cell.number_format = percent_fmt
+
+    ws.cell(row=total_row, column=col_idx['Type'], value='TOTAL').font = header_font
+    total_cell = ws.cell(row=total_row, column=col_idx['Open Int'],
+                         value=f'=SUM({oi_col}{first_row}:{oi_col}{last_row})')
+    total_cell.font = header_font
+
+    for idx, name in enumerate(columns, start=1):
+        values = [str(row.get(name)) for row in rows if row.get(name) is not None]
+        width = max([len(name)] + [len(v) for v in values]) + 2
+        ws.column_dimensions[get_column_letter(idx)].width = min(max(width, 6), 20)
+    ws.freeze_panes = 'A2'
+
+    # ============================ Sheet 2: Summary ============================
+    ss = wb.create_sheet('Summary')
+    strikes = sorted({row['Strike'] for row in rows if isinstance(row.get('Strike'), (int, float))})
+    src = quote_sheetname(sheet_name)
+    type_rng = f"{src}!${type_col}${first_row}:${type_col}${last_row}"
+    strike_rng = f"{src}!${strike_col}${first_row}:${strike_col}${last_row}"
+    prob_rng = f"{src}!${prob_col}${first_row}:${prob_col}${last_row}"
+
+    head_row = 4
+    s_first = head_row + 1
+    s_last = head_row + max(len(strikes), 1)
+    left = Alignment(horizontal='left')
+
+    # Header dòng 4: Call | tổng Call, Put | tổng Put, Net
+    for label_col, value_col, label in (('F', 'G', 'Call'), ('I', 'J', 'Put')):
+        label_cell = ss[f'{label_col}{head_row}']
+        label_cell.value = label
+        label_cell.font = header_font
+        label_cell.alignment = left
+        sum_cell = ss[f'{value_col}{head_row}']
+        sum_cell.value = f'=SUM({value_col}{s_first}:{value_col}{s_last})'
+        sum_cell.font = header_font
+        sum_cell.number_format = percent_fmt
+    ss[f'L{head_row}'] = 'Net'
+    ss[f'L{head_row}'].font = header_font
+
+    for i, strike in enumerate(strikes):
+        r = s_first + i
+        for strike_letter, value_letter, option_type in (('F', 'G', 'Call'), ('I', 'J', 'Put')):
+            strike_cell = ss[f'{strike_letter}{r}']
+            strike_cell.value = strike
+            strike_cell.alignment = left
+            value_cell = ss[f'{value_letter}{r}']
+            value_cell.value = f'=SUMIFS({prob_rng},{type_rng},"{option_type}",{strike_rng},{strike_letter}{r})'
+            value_cell.number_format = percent_fmt
+        ss[f'L{r}'] = strike
+        ss[f'L{r}'].alignment = left
+        ss[f'M{r}'] = f'=G{r}-J{r}'
+        ss[f'M{r}'].number_format = percent_fmt
+
+    for letter in ('F', 'I', 'L'):
+        ss.column_dimensions[letter].width = 10
+    for letter in ('G', 'J', 'M'):
+        ss.column_dimensions[letter].width = 10
+
+    # Line chart: Net theo Strike (style giống file mẫu)
+    if strikes:
+        chart = LineChart()
+
+        # openpyxl chưa hỗ trợ autoTitleDeleted -> tự thêm để Excel không tự hiện tiêu đề 'Net'
+        original_write = chart._write
+
+        def _write_without_auto_title():
+            from openpyxl.xml.constants import CHART_NS
+            from openpyxl.xml.functions import Element
+            tree = original_write()
+            chart_el = tree.find('chart')
+            if chart_el is None:
+                chart_el = tree.find(f'{{{CHART_NS}}}chart')
+            if chart_el is not None and chart_el.find('autoTitleDeleted') is None:
+                chart_el.insert(0, Element('autoTitleDeleted', val='1'))
+            return tree
+
+        chart._write = _write_without_auto_title
+        chart.title = None
+        chart.roundedCorners = False
+        chart.style = 2
+        chart.height = 13
+        chart.width = 24
+        chart.legend = None  # bỏ chú thích bên dưới chart
+
+        data_ref = Reference(ss, min_col=13, min_row=s_first, max_row=s_last)   # M
+        cats_ref = Reference(ss, min_col=12, min_row=s_first, max_row=s_last)   # L
+        chart.add_data(data_ref, titles_from_data=False)
+        chart.set_categories(cats_ref)
+        series = chart.series[0]
+        series.tx = SeriesLabel(v='Net')
+        series.smooth = False
+        series.marker.symbol = 'none'
+        series.graphicalProperties.line.solidFill = 'C0504D'  # đỏ
+        series.graphicalProperties.line.width = 28575  # 2.25pt
+
+        light_gray = 'D9D9D9'
+        axis_text = RichText(
+            bodyPr=RichTextProperties(),
+            p=[Paragraph(pPr=ParagraphProperties(defRPr=CharacterProperties(sz=900, solidFill='595959')),
+                         r=[], endParaRPr=CharacterProperties())],
+        )
+        # Trục Y: lằn ngang mờ màu xám nhạt, không có đường trục
+        chart.y_axis.majorGridlines = ChartLines(
+            spPr=GraphicalProperties(ln=LineProperties(solidFill=light_gray, w=9525))
+        )
+        chart.y_axis.graphicalProperties = GraphicalProperties(ln=LineProperties(noFill=True))
+        chart.y_axis.number_format = percent_fmt
+        chart.y_axis.majorTickMark = 'none'
+        chart.y_axis.txPr = axis_text
+        # Trục X: đường trục xám nhạt, không tick
+        chart.x_axis.graphicalProperties = GraphicalProperties(ln=LineProperties(solidFill=light_gray, w=9525))
+        chart.x_axis.axPos = 'b'
+        chart.x_axis.majorTickMark = 'none'
+        chart.x_axis.number_format = 'General'
+        chart.x_axis.txPr = axis_text
+        chart.x_axis.delete = False
+        chart.y_axis.delete = False
+        # Viền chart xám nhạt, nền trắng
+        chart.graphical_properties = GraphicalProperties(
+            solidFill='FFFFFF', ln=LineProperties(solidFill=light_gray, w=9525)
+        )
+        ss.add_chart(chart, 'O4')
+
+    output = io.BytesIO()
+    wb.save(output)
+    return output.getvalue()
 
 
 def clean_percentage(value):

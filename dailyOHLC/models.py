@@ -229,6 +229,29 @@ class OHLCDataRCXDaily(models.Model):
         verbose_name_plural = 'OHLCDataRCXDaily'
         db_table = 'ohlc_data_rcx_daily'
 
+class OHLCDataRCFDaily(models.Model):
+    timestamp = models.DateTimeField(primary_key=True)
+    open = models.FloatField()
+    high = models.FloatField()
+    low = models.FloatField()
+    close = models.FloatField()
+    
+    volatility_open = models.FloatField(null=True, blank=True)
+    volatility_close = models.FloatField(null=True, blank=True)
+    volatility_high = models.FloatField(null=True, blank=True)
+    volatility_low = models.FloatField(null=True, blank=True)
+
+    stdev_vol_open_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_high_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_low_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_close_20_days = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['timestamp']
+        verbose_name = 'OHLCDataRCFDaily'
+        verbose_name_plural = 'OHLCDataRCFDaily'
+        db_table = 'ohlc_data_rcf_daily'
+
 class ImpliedVolatility(models.Model):
     timestamp = models.DateTimeField(primary_key=True)
 
@@ -249,9 +272,10 @@ class ImpliedVolatility(models.Model):
     implied_volatility_kcu = models.FloatField(null=True, blank=True)
     implied_volatility_rcu = models.FloatField(null=True, blank=True)
 
-    # KCZ, RCX
+    # KCZ, RCX, RCF
     implied_volatility_kcz = models.FloatField(null=True, blank=True)
     implied_volatility_rcx = models.FloatField(null=True, blank=True)
+    implied_volatility_rcf = models.FloatField(null=True, blank=True)
 
     # Check IV data
     # CH
@@ -278,13 +302,61 @@ class ImpliedVolatility(models.Model):
     realized_volatility_rcu_has_passed = models.BooleanField(default=False)
     rv_passed_value_rcu = models.FloatField(null=True, blank=True)
 
-    # KCZ, RCX
+    # KCZ, RCX, RCF
     realized_volatility_kcz_has_passed = models.BooleanField(default=False)
     rv_passed_value_kcz = models.FloatField(null=True, blank=True)
     realized_volatility_rcx_has_passed = models.BooleanField(default=False)
     rv_passed_value_rcx = models.FloatField(null=True, blank=True)
+    realized_volatility_rcf_has_passed = models.BooleanField(default=False)
+    rv_passed_value_rcf = models.FloatField(null=True, blank=True)
     class Meta:
         ordering = ['timestamp']
         verbose_name = 'ImpliedVolatility'
         verbose_name_plural = 'ImpliedVolatility'
         db_table = 'implied_volatility'
+
+class OHLCDataKC1Daily(models.Model):
+    timestamp = models.DateTimeField(primary_key=True)
+    open = models.FloatField()
+    high = models.FloatField()
+    low = models.FloatField()
+    close = models.FloatField()
+    
+    volatility_open = models.FloatField(null=True, blank=True)
+    volatility_close = models.FloatField(null=True, blank=True)
+    volatility_high = models.FloatField(null=True, blank=True)
+    volatility_low = models.FloatField(null=True, blank=True)
+
+    stdev_vol_open_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_high_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_low_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_close_20_days = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['timestamp']
+        verbose_name = 'OHLCDataKC1Daily'
+        verbose_name_plural = 'OHLCDataKC1Daily'
+        db_table = 'ohlc_data_kc1_daily'
+
+class OHLCDataRC1Daily(models.Model):
+    timestamp = models.DateTimeField(primary_key=True)
+    open = models.FloatField()
+    high = models.FloatField()
+    low = models.FloatField()
+    close = models.FloatField()
+    
+    volatility_open = models.FloatField(null=True, blank=True)
+    volatility_close = models.FloatField(null=True, blank=True)
+    volatility_high = models.FloatField(null=True, blank=True)
+    volatility_low = models.FloatField(null=True, blank=True)
+
+    stdev_vol_open_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_high_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_low_20_days = models.FloatField(null=True, blank=True)
+    stdev_vol_close_20_days = models.FloatField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['timestamp']
+        verbose_name = 'OHLCDataRC1Daily'
+        verbose_name_plural = 'OHLCDataRC1Daily'
+        db_table = 'ohlc_data_rc1_daily'

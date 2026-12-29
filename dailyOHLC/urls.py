@@ -4,7 +4,9 @@ from .views import OHLCDataKCDailyView, OHLCDataRCDailyView, ImpliedVolatilityVi
 from .views_may import OHLCDataKCKDailyView, OHLCDataRCKDailyView
 from .views_july import OHLCDataKCNDailyView, OHLCDataRCNDailyView
 from .views_sep import OHLCDataKCUDailyView, OHLCDataRCUDailyView
-from .views_nov_dec import OHLCDataKCZDailyView, OHLCDataRCXDailyView
+from .views_nov_dec import OHLCDataKCZDailyView, OHLCDataRCXDailyView, OHLCDataRCFDailyView
+from .views_1 import OHLCDataKC1DailyView, OHLCDataRC1DailyView
+from .views_tvc_weekly import US10Y_US02YWeeklyView, VN10Y_VN02YWeeklyView
 urlpatterns = [
     path('kc/', OHLCDataKCDailyView.list_data_kc, name='daily-ohlc-kc-list'),
     path('kc/create/', OHLCDataKCDailyView.create_data_kc, name='daily-ohlc-kc-create'),
@@ -66,11 +68,38 @@ urlpatterns = [
     path('rcx/export-excel/', OHLCDataRCXDailyView.export_excel, name='daily-ohlc-rcx-export-excel'),
     path('<pk>/rcx/delete/', OHLCDataRCXDailyView.delete_data_rcx, name='daily-ohlc-rcx-delete'),
 
+    path('rcf/', OHLCDataRCFDailyView.list_data_rcf, name='daily-ohlc-rcf-list'),
+    path('rcf/create/', OHLCDataRCFDailyView.create_data_rcf, name='daily-ohlc-rcf-create'),
+    path('rcf/import-excel/', OHLCDataRCFDailyView.import_excel_rcf, name='daily-ohlc-rcf-import-excel'),
+    path('rcf/export-excel/', OHLCDataRCFDailyView.export_excel, name='daily-ohlc-rcf-export-excel'),
+    path('<pk>/rcf/delete/', OHLCDataRCFDailyView.delete_data_rcf, name='daily-ohlc-rcf-delete'),
+
     path('iv/', ImpliedVolatilityView.list_data_iv, name='daily-iv-list'),
     path('iv/create/', ImpliedVolatilityView.create_data_iv, name='daily-iv-create'),
     path('iv/import-excel/', ImpliedVolatilityView.import_excel_iv, name='daily-iv-import-excel'),
     path('iv/export-excel/', ImpliedVolatilityView.export_excel, name='daily-iv-export-excel'),
+    path('iv/barchart/<str:product>/', ImpliedVolatilityView.export_barchart_options, name='daily-iv-barchart-export'),
     path('<pk>/iv/delete/', ImpliedVolatilityView.delete_data_iv, name='daily-iv-delete'),
+
+    path('us10y-us02y/', US10Y_US02YWeeklyView.list_data_us10y_us02y, name='us10y-us02y-list'),
+    path('us10y-us02y/export-excel/', US10Y_US02YWeeklyView.export_excel, name='us10y-us02y-export-excel'),
+    path('<pk>/us10y-us02y/delete/', US10Y_US02YWeeklyView.delete_data_us10y_us02y, name='us10y-us02y-delete'),
+
+    path('vn10y-vn02y/', VN10Y_VN02YWeeklyView.list_data_vn10y_vn02y, name='vn10y-vn02y-list'),
+    path('vn10y-vn02y/export-excel/', VN10Y_VN02YWeeklyView.export_excel, name='vn10y-vn02y-export-excel'),
+    path('<pk>/vn10y-vn02y/delete/', VN10Y_VN02YWeeklyView.delete_data_vn10y_vn02y, name='vn10y-vn02y-delete'),
+
+    path('kc1/', OHLCDataKC1DailyView.list_data_kc1, name='daily-ohlc-kc1-list'),
+    path('kc1/create/', OHLCDataKC1DailyView.create_data_kc1, name='daily-ohlc-kc1-create'),
+    path('kc1/import-excel/', OHLCDataKC1DailyView.import_excel_kc1, name='daily-ohlc-kc1-import-excel'),
+    path('kc1/export-excel/', OHLCDataKC1DailyView.export_excel, name='daily-ohlc-kc1-export-excel'),
+    path('<pk>/kc1/delete/', OHLCDataKC1DailyView.delete_data_kc1, name='daily-ohlc-kc1-delete'),
+
+    path('rc1/', OHLCDataRC1DailyView.list_data_rc1, name='daily-ohlc-rc1-list'),
+    path('rc1/create/', OHLCDataRC1DailyView.create_data_rc1, name='daily-ohlc-rc1-create'),
+    path('rc1/import-excel/', OHLCDataRC1DailyView.import_excel_rc1, name='daily-ohlc-rc1-import-excel'),
+    path('rc1/export-excel/', OHLCDataRC1DailyView.export_excel, name='daily-ohlc-rc1-export-excel'),
+    path('<pk>/rc1/delete/', OHLCDataRC1DailyView.delete_data_rc1, name='daily-ohlc-rc1-delete'),
 
     path('open-gap/', OpenGapView.calculate_open_gap, name='open-gap'),
 ]

@@ -51,6 +51,7 @@ INSTALLED_APPS = [
     "revenue",
     "weatherForecast",
     "scan_news",
+    "coffeePrice",
 ]
 
 CRONJOBS = [

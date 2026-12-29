@@ -21,22 +21,54 @@
     <h5 class="mb-5 text-lg font-semibold dark:text-white-light">
         Get kc stock from local
     </h5>
-    <div>
-        <form
-            id="postForm"
-            method="post"
-            enctype="multipart/form-data"
-            action="{% url 'export-kc-stock-data' %}"
-            class="space-y-5"
-        >
-            {% csrf_token %}
-            <div class="mt-6 flex justify-end">
-            <button type="submit" onclick="submitForm(event)" class="btn btn-primary">Export stock data</button>
-            </div>
-        </form>
+    <div class="mb-4">
+        <div class="mt-6 gap-4 flex justify-end">
+            <a href="{% url 'create-kc-stock-data' %}" class="btn btn-primary w-1/12">
+                <svg xmlns="http://www.w3.org/2000/svg" width="24px" height="24px" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5">
+                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                Tạo mới
+            </a>
+            <button class="btn btn-primary w-1/12" onclick="showImportModal()">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24">
+                    <path fill="currentColor" d="M21 14a1 1 0 0 0-1 1v4a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-4a1 1 0 0 0-2 0v4a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-4a1 1 0 0 0-1-1Zm-9.71 1.71a1 1 0 0 0 .33.21a.94.94 0 0 0 .76 0a1 1 0 0 0 .33-.21l4-4a1 1 0 0 0-1.42-1.42L13 12.59V3a1 1 0 0 0-2 0v9.59l-2.29-2.3a1 1 0 1 0-1.42 1.42Z"/>
+                </svg>
+                Import
+            </button>
+            <button type="button" id="importFolderBtn" class="btn btn-primary" onclick="importFromFolder(this)">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5 mr-1">
+                    <path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"></path>
+                    <path d="M12 10v6m-3-3 3 3 3-3"></path>
+                </svg>
+                Lấy dữ liệu từ file XLS
+            </button>
+            <form
+                id="postForm"
+                method="post"
+                enctype="multipart/form-data"
+                action="{% url 'export-kc-stock-data' %}"
+            >
+                {% csrf_token %}
+                <button type="submit" onclick="submitForm(event)" class="btn btn-primary">Export stock data</button>
+            </form>
+        </div>
+    </div>
+    <!-- Modal Import -->
+    <div id="importModal" class="hidden fixed inset-0 bg-gray-900 bg-opacity-50 flex items-center justify-center">
+        <div class="bg-white p-6 rounded-lg w-96 border">
+            <h2 class="text-lg font-bold mb-4">Import Excel</h2>
+            <form id="importForm">
+                <input type="file" name="excel_file" id="excelFileInput" accept=".xlsx,.xls,.csv" required class="mb-4">
+                <div class="flex justify-end space-x-2">
+                    <button type="button" onclick="hideImportModal()" class="btn btn-sm btn-outline-danger">Hủy</button>
+                    <button type="submit" class="btn btn-sm btn-primary">Upload</button>
+                </div>
+            </form>
+        </div>
     </div>
     <div class="text-lg">
-        Change {{last_data.date}}: stock kc {% if pre_last_data.stock|floatformat:0 > last_data.stock|floatformat:0 %}giảm{% elif pre_last_data.stock|floatformat:0 < last_data.stock|floatformat:0 %}tăng{% else %}không đổi{% endif %} {{pre_last_data.stock|floatformat:0|intcomma}} -> {{last_data.stock|floatformat:0|intcomma}}
+        Change {{last_data.date|date:"Y-m-d"}}: stock kc {% if pre_last_data.bags|floatformat:0 > last_data.bags|floatformat:0 %}giảm{% elif pre_last_data.bags|floatformat:0 < last_data.bags|floatformat:0 %}tăng{% else %}không đổi{% endif %} {{pre_last_data.bags|floatformat:0|intcomma}} -> {{last_data.bags|floatformat:0|intcomma}}
         : {% if change >= 0 %}tăng{% else %}giảm{% endif %} {{change|floatformat:0|intcomma}} bags
     </div>
     <div class="panel">
@@ -44,15 +76,31 @@
             <thead> 
                 <tr> 
                     <th>Date</th>
-                    <th>Stock</th>
+                    <th>Bags</th>
+                    <th>Tons</th>
+                    <th>Transition</th>
+                    <th>Passed</th>
+                    <th>Failed</th>
+                    <th>Pending</th>
+                    <th>Actions</th>
                 </tr> 
             </thead> 
             <tbody> 
                 {% csrf_token %} 
                 {% for data in datas %} 
                 <tr> 
-                    <td>{{ data.date }}</td>
-                    <td>{{ data.stock | floatformat:0 | intcomma }}</td>
+                    <td>{{ data.date|date:"Y-m-d" }}</td>
+                    <td>{{ data.bags | floatformat:0 | intcomma }}</td>
+                    <td>{{ data.tons | floatformat:2 | intcomma }}</td>
+                    <td>{{ data.transition | floatformat:0 | intcomma }}</td>
+                    <td>{{ data.passed | floatformat:0 | intcomma }}</td>
+                    <td>{{ data.failed | floatformat:0 | intcomma }}</td>
+                    <td>{{ data.pending | floatformat:0 | intcomma }}</td>
+                    <td class="!text-center"> 
+                        <div class="flex gap-4"> 
+                            <button class="btn btn-sm btn-outline-danger" data-date="{{ data.date|date:'Y-m-d' }}" onclick="deleteDataKCStock(this)"> Delete </button> 
+                        </div> 
+                    </td> 
                 </tr> 
                 {% endfor %} 
             </tbody> 
@@ -168,6 +216,106 @@
             console.error('Error:', error);
             showMessage('Submit failed', 'error');
         });
+    }
+    function showImportModal() {
+        document.getElementById('importModal').classList.remove('hidden');
+    }
+    function hideImportModal() {
+        document.getElementById('importModal').classList.add('hidden');
+        document.getElementById('excelFileInput').value = '';
+    }
+    document.getElementById('importForm').addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const formData = new FormData(this);
+
+        try {
+            const response = await fetch("{% url 'import-kc-stock-data' %}", {
+                method: "POST",
+                body: formData,
+                headers: {
+                    "X-CSRFToken": "{{ csrf_token }}",
+                }
+            });
+
+            const result = await response.json();
+
+            if (result.status === "success" || result.status === "warning") {
+                showMessageFileExcel(result.message, result.status);
+                hideImportModal();
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            }
+            else {
+                showMessageFileExcel(result.message, result.status);
+                hideImportModal();
+            }
+        } catch (error) {
+            showMessageFileExcel("Lỗi khi upload file: " + error, "error");
+        }
+    });
+    function showMessageFileExcel(msg = "", type = 'success') {
+        const toast = window.Swal.mixin({
+            toast: true,
+            position: 'top-end',
+            showConfirmButton: false,
+            timer: 3000,
+        });
+        toast.fire({
+            icon: type,
+            title: msg,
+            padding: '2em'
+        });
+    }
+    async function importFromFolder(button) {
+        button.disabled = true;
+        try {
+            const response = await fetch("{% url 'import-kc-stock-from-folder' %}", {
+                method: "POST",
+                headers: {
+                    "X-CSRFToken": "{{ csrf_token }}",
+                    "X-Requested-With": "XMLHttpRequest",
+                }
+            });
+            const result = await response.json();
+            if (result.errors && result.errors.length) {
+                console.warn("Import errors:", result.errors);
+            }
+            showMessageFileExcel(result.message, result.status);
+            if (result.status === "success" || result.status === "warning") {
+                setTimeout(() => {
+                    location.reload();
+                }, 2000);
+            }
+        } catch (error) {
+            showMessageFileExcel("Lỗi khi lấy dữ liệu: " + error, "error");
+        } finally {
+            button.disabled = false;
+        }
+    }
+    async function deleteDataKCStock(button) {
+        try {
+            const response = await fetch("{% url 'delete-kc-stock-data' %}", {
+                method: "POST",
+                body: JSON.stringify({ date: button.getAttribute('data-date') }),
+                headers: {
+                    "X-CSRFToken": "{{ csrf_token }}",
+                    "Content-Type": "application/json",
+                }
+            });
+            const result = await response.json();
+            if (result.status === "success") {
+                showMessageFileExcel(result.message, result.status);
+                setTimeout(() => {
+                    location.reload();
+                }, 1000);
+            }
+            else {
+                showMessageFileExcel(result.message, result.status);
+            }
+        } catch (error) {
+            showMessageFileExcel("Lỗi khi xóa: " + error, "error");
+        }
     }
 </script>
 {% endblock %}

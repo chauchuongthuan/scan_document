@@ -38,7 +38,10 @@ class KeywordListView:
                 file_path = os.path.join(default_storage.location, temp_file_path)
 
                 # Đọc file Excel
-                df = pd.read_excel(file_path, header=2)
+                if str(file_path).lower().endswith('.csv'):
+                    df = pd.read_csv(file_path, header=2, encoding='utf-8-sig')
+                else:
+                    df = pd.read_excel(file_path, header=2)
                 
                 # Kiểm tra cột tồn tại
                 if 'Cụm từ tìm kiếm' not in df.columns:
@@ -123,18 +126,18 @@ class KeywordListView:
 
                 # Lưu file matched
                 if len(df_matched) > 0:
-                    matched_filename = f"{original_name}_phu_hop.xlsx"
+                    matched_filename = f"{original_name}_phu_hop.csv"
                     matched_path = os.path.join(settings.MEDIA_ROOT, 'exports', matched_filename)
                     os.makedirs(os.path.dirname(matched_path), exist_ok=True)
-                    df_matched.to_excel(matched_path, index=False)
+                    df_matched.to_csv(matched_path, index=False, encoding='utf-8-sig')
                     response_data['matched_file'] = f'/media/exports/{matched_filename}'
 
                 # Lưu file unmatched (bao gồm cả excluded và thực sự không phù hợp)
                 if len(df_unmatched) > 0:
-                    unmatched_filename = f"{original_name}_khong_phu_hop.xlsx"
+                    unmatched_filename = f"{original_name}_khong_phu_hop.csv"
                     unmatched_path = os.path.join(settings.MEDIA_ROOT, 'exports', unmatched_filename)
                     os.makedirs(os.path.dirname(unmatched_path), exist_ok=True)
-                    df_unmatched.to_excel(unmatched_path, index=False)
+                    df_unmatched.to_csv(unmatched_path, index=False, encoding='utf-8-sig')
                     response_data['unmatched_file'] = f'/media/exports/{unmatched_filename}'
 
                 # Xóa file tạm

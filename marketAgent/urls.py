@@ -32,6 +32,10 @@ urlpatterns = [
     path('export-ice-rc-data', ExportIceRCDataView.as_view(), name='export-ice-rc-data'),
 
     path('export-kc-stock-data', KCDataStockJsonToExcel.post, name='export-kc-stock-data'),
+    path('create-kc-stock-data', KCDataStockJsonToExcel.create, name='create-kc-stock-data'),
+    path('delete-kc-stock-data', KCDataStockJsonToExcel.delete, name='delete-kc-stock-data'),
+    path('import-kc-stock-data', KCDataStockJsonToExcel.import_kc_stock_data, name='import-kc-stock-data'),
+    path('import-kc-stock-from-folder', KCDataStockJsonToExcel.import_kc_stock_from_folder, name='import-kc-stock-from-folder'),
 
     path('export-rc-stock-data', RCDataStockView.post, name='export-rc-stock-data'),
 

@@ -3,11 +3,20 @@ import numpy as np
 
 def coffee_trading_system_2026(kc_daily_path, iv_path, cot_path):
     # 1. Load dữ liệu
-    df_price = pd.read_excel(kc_daily_path, parse_dates=['Date']).sort_values('Date')
-    df_iv = pd.read_excel(iv_path, parse_dates=['Date'])[['Date', 'KCH26']]
+    if str(kc_daily_path).lower().endswith('.csv'):
+        df_price = pd.read_csv(kc_daily_path, parse_dates=['Date'], encoding='utf-8-sig').sort_values('Date')
+    else:
+        df_price = pd.read_excel(kc_daily_path, parse_dates=['Date']).sort_values('Date')
+    if str(iv_path).lower().endswith('.csv'):
+        df_iv = pd.read_csv(iv_path, parse_dates=['Date'], encoding='utf-8-sig')[['Date', 'KCH26']]
+    else:
+        df_iv = pd.read_excel(iv_path, parse_dates=['Date'])[['Date', 'KCH26']]
     df_iv.columns = ['Date', 'IV']
     
-    df_cot = pd.read_excel(cot_path, parse_dates=['Report_Date_as_MM_DD_YYYY'])
+    if str(cot_path).lower().endswith('.csv'):
+        df_cot = pd.read_csv(cot_path, parse_dates=['Report_Date_as_MM_DD_YYYY'], encoding='utf-8-sig')
+    else:
+        df_cot = pd.read_excel(cot_path, parse_dates=['Report_Date_as_MM_DD_YYYY'])
     # Lấy các cột quan trọng từ file COT của bạn
     df_cot = df_cot[['Report_Date_as_MM_DD_YYYY', 'Open_Interest_All', 
                     'NonComm_Positions_Long_All', 'NonComm_Positions_Short_All']]

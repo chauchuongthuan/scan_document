@@ -7,7 +7,7 @@ import pytz
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse
 import pandas as pd
-import openpyxl
+import csv
 from django.utils.timezone import localtime
 
 class ChartView:
@@ -18,7 +18,7 @@ class ChartView:
 
     @login_required(login_url="login_cms")
     def get_chart_json_kc(request):
-        symbol = request.GET.get('symbol', 'KCZ2026')
+        symbol = request.GET.get('symbol', 'KCH2027')
         
         # 1. Lấy tham số lùi ngày từ request, mặc định là 0 (phiên gần nhất)
         try:
@@ -60,7 +60,7 @@ class ChartView:
 
     @login_required(login_url="login_cms")
     def get_chart_json_rc(request):
-        symbol = request.GET.get('symbol', 'RCX2026')
+        symbol = request.GET.get('symbol', 'RCH2027')
         
         # 1. Lấy tham số lùi ngày từ request, mặc định là 0 (phiên gần nhất)
         try:
@@ -129,37 +129,25 @@ class ChartView:
             df = pd.DataFrame(data)
             # Tạo HTTP response
             response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                content_type='text/csv; charset=utf-8',
             )
-            filename = f"kc_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            filename = f"kc_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("Data", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Dòng 3: Headers
-                headers = [
-                    'Symbol', 'Timestamp', 'Open', 'High', 'Low', 'Close', 
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=1, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 2)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 2):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Tạo CSV file (UTF-8 BOM)
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            
+            # Headers
+            headers = [
+                'Symbol', 'Timestamp', 'Open', 'High', 'Low', 'Close', 
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             
@@ -202,37 +190,25 @@ class ChartView:
             df = pd.DataFrame(data)
             # Tạo HTTP response
             response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                content_type='text/csv; charset=utf-8',
             )
-            filename = f"rc_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            filename = f"rc_data__{datetime.datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("Data", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Dòng 3: Headers
-                headers = [
-                    'Symbol', 'Timestamp', 'Open', 'High', 'Low', 'Close', 
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=1, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 2)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 2):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Tạo CSV file (UTF-8 BOM)
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            
+            # Headers
+            headers = [
+                'Symbol', 'Timestamp', 'Open', 'High', 'Low', 'Close', 
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             

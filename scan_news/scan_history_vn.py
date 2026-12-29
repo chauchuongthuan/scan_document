@@ -418,7 +418,7 @@ class NewsScanner:
         print("-" * 60)
         print(f"{Style.BRIGHT}{tag_color}★ {tag} ★")
         print(f"{Fore.WHITE}Nguồn: {source} | {time_str}")
-        print(f"{Fore.YELLOW}{title}")
+        print(f"{Fore.YELLOW}{title} - {time_str}")
         print(f"{Fore.CYAN}{link}")
         print(f"{Style.BRIGHT}{sign_color}Title Sign: [{sign}]")
         print(f"{Fore.WHITE}Explanation: {explanation}")

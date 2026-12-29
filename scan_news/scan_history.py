@@ -56,10 +56,10 @@ class NewsScanner:
 
         # --- CẬP NHẬT NGUỒN RSS ---
         self.rss_sources = {
-            "Google News (Bloomberg)": "https://news.google.com/rss/search?q=when:24h+site:bloomberg.com&hl=en-US&gl=US&ceid=US:en",
             "Google News (Reuters)": "https://news.google.com/rss/search?q=when:24h+site:reuters.com&hl=en-US&gl=US&ceid=US:en",
             "Google News (FT)": "https://news.google.com/rss/search?q=when:24h+site:ft.com&hl=en-US&gl=US&ceid=US:en",
             "Google News (WSJ)": "https://news.google.com/rss/search?q=when:24h+site:wsj.com&hl=en-US&gl=US&ceid=US:en",
+            "Google News (Bloomberg)": "https://news.google.com/rss/search?q=when:24h+site:bloomberg.com&hl=en-US&gl=US&ceid=US:en",
 
             "Investing Phân tích nông nghiệp": "https://investing.com/rss/commodities_Agriculture.rss",
             "Investing Hàng hóa và hợp đồng tương lai": "https://investing.com/rss/news_11.rss",
@@ -262,6 +262,54 @@ class NewsScanner:
                     return "neutral", "API Error"
         
         return "neutral", "Failed after retries"
+    def get_web_publication_time_str(self, url):
+        """
+        Chỉ làm nhiệm vụ tìm và trả về chuỗi thời gian published từ trang gốc để hiển thị, 
+        nếu không tìm thấy trả về chuỗi rỗng.
+        """
+        try:
+            headers = {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            }
+            response = requests.get(url, headers=headers, timeout=5) # Timeout ngắn để không kẹt luồng
+            if response.status_code != 200:
+                return ""
+
+            soup = BeautifulSoup(response.content, 'html.parser')
+
+            # Thử tìm qua JSON-LD trước
+            for script in soup.find_all('script', type='application/ld+json'):
+                try:
+                    data = json.loads(script.string)
+                    items = data if isinstance(data, list) else [data]
+                    for item in items:
+                        pub_str = item.get('datePublished') or item.get('dateCreated')
+                        if pub_str:
+                            # Parse và format lại cho dễ nhìn (ví dụ: dd/mm/YYYY HH:MM)
+                            dt = date_parser.parse(pub_str)
+                            return dt.strftime('%H:%M %d/%m/%Y')
+                except Exception:
+                    continue
+
+            # Thử tìm qua các thẻ Meta phổ biến
+            meta_tags = [
+                {"property": "article:published_time"},
+                {"name": "pubdate"},
+                {"name": "publish-date"},
+                {"property": "og:published_time"}
+            ]
+            for meta_p in meta_tags:
+                tag = soup.find('meta', attrs=meta_p)
+                if tag and tag.get('content'):
+                    try:
+                        dt = date_parser.parse(tag['content'])
+                        return dt.strftime('%H:%M %d/%m/%Y')
+                    except Exception:
+                        continue
+        except Exception:
+            pass
+        
+        return ""
 
     def parse_rss(self, name, url):
         try:
@@ -327,6 +375,7 @@ class NewsScanner:
                     
                     sign, explanation = self.gemini_analyze(content_to_analyze)
                     
+                    web_time_str = self.get_web_publication_time_str(link)
                     # === UPDATE DATABASE ===
                     acc_date = self.get_accounting_date(pub_date)
                     obj = DailyNewsFromVietNamSign.objects.filter(date=acc_date).first()
@@ -341,7 +390,7 @@ class NewsScanner:
                             self.sign_summary -= 1
                     
                     acc_date_str = acc_date.strftime('%d/%m/%Y')
-                    self.print_news(name, title, link, tag, pub_date, sign, explanation, current_summary, acc_date_str)
+                    self.print_news(name, title, link, tag, pub_date, sign, explanation, current_summary, acc_date_str, web_time_str)
                     count += 1
             for entry, pub_date in reversed(valid_entries):
                 link = entry.link
@@ -363,6 +412,8 @@ class NewsScanner:
                     print(f"{Fore.CYAN}...Đang phân tích: {title[:30]}...")
                     sign, explanation = self.gemini_analyze(content_to_analyze)
                     
+                    web_time_str = self.get_web_publication_time_str(link)
+
                     acc_date = self.get_accounting_date(pub_date)
                     obj = DailyNewsFromVietNamSign.objects.filter(date=acc_date).first()
                     current_summary = obj.sign_summary if obj else 0
@@ -371,7 +422,7 @@ class NewsScanner:
                     elif sign == "-": self.sign_summary -= 1
                     
                     acc_date_str = acc_date.strftime('%d/%m/%Y')
-                    self.print_news(name, title, link, tag, pub_date, sign, explanation, current_summary, acc_date_str)
+                    self.print_news(name, title, link, tag, pub_date, sign, explanation, current_summary, acc_date_str, web_time_str)
                     count += 1
 
             return count
@@ -379,7 +430,7 @@ class NewsScanner:
             print(f"RSS Error ({name}): {e}")
             return 0
      
-    def print_news(self, source, title, link, tag, pub_time, sign, explanation, current_summary, acc_date_str):
+    def print_news(self, source, title, link, tag, pub_time, sign, explanation, current_summary, acc_date_str, web_time_str=""):
         tag_color = Fore.RED if "THIÊN TAI" in tag else Fore.GREEN
         
         if sign == "+": sign_color = Fore.MAGENTA 
@@ -395,8 +446,10 @@ class NewsScanner:
         print("-" * 60)
         print(f"{Style.BRIGHT}{tag_color}★ {tag} ★")
         print(f"{Fore.WHITE}Nguồn: {source} | {time_str}")
-        print(f"{Fore.YELLOW}{title}")
+        print(f"{Fore.YELLOW}{title} - {time_str}")
         print(f"{Fore.CYAN}{link}")
+        if web_time_str:
+            print(f"{Fore.LIGHTBLACK_EX}Thời gian published theo trang web: {web_time_str}")
         print(f"{Style.BRIGHT}{sign_color}Title Sign: [{sign}]")
         print(f"{Fore.WHITE}Explanation: {explanation}")
         print(f"{Style.BRIGHT}{sum_color}>>> TỔNG TÍN HIỆU THỊ TRƯỜNG NGÀY {acc_date_str}: {current_summary} <<<")

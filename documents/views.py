@@ -16,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 import pandas as pd
 import json
 from coffee.helpers import extract_fields_from_pdf
-import openpyxl
+import csv
 import datetime
 # Document Views
 class DocumentListView:
@@ -133,12 +133,21 @@ class DocumentListView:
                 file_path = os.path.join(default_storage.location, temp_file_path)
 
                 # Read Excel file
-                df = pd.read_excel(
-                    file_path,
-                    header=2,
-                    parse_dates=['CONTRACT DATE', 'STUFFING DATE', 'ETD'], # Specify columns to parse
-                    date_parser=lambda x: pd.to_datetime(x, format='%d/%m/%Y', errors='coerce')
-                )
+                if str(excel_file.name).lower().endswith('.csv'):
+                    df = pd.read_csv(
+                        file_path,
+                        header=2,
+                        parse_dates=['CONTRACT DATE', 'STUFFING DATE', 'ETD'], # Specify columns to parse
+                        date_parser=lambda x: pd.to_datetime(x, format='%d/%m/%Y', errors='coerce'),
+                        encoding='utf-8-sig'
+                    )
+                else:
+                    df = pd.read_excel(
+                        file_path,
+                        header=2,
+                        parse_dates=['CONTRACT DATE', 'STUFFING DATE', 'ETD'], # Specify columns to parse
+                        date_parser=lambda x: pd.to_datetime(x, format='%d/%m/%Y', errors='coerce')
+                    )
 
                 # Remove leading/trailing whitespace and convert to uppercase
                 df.columns = df.columns.str.strip().str.upper()
@@ -310,46 +319,30 @@ class DocumentListView:
             
             df = pd.DataFrame(data)
             # Tạo HTTP response
-            response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            )
-            filename = f"schedule_export.xlsx"
+            response = HttpResponse(content_type='text/csv; charset=utf-8')
+            filename = f"schedule_export.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
+            response.write('\ufeff')
+            writer = csv.writer(response)
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("SCHEDULE", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Merge dòng 1 và dòng 2: Tiêu đề "SCHEDULE" (merge từ A1 đến Z2)
-                worksheet.merge_cells('A1:Z2')
-                worksheet['A1'] = 'SCHEDULE'
-                
-                # Dòng 3: Headers
-                headers = [
-                    'COMCO REF', 'BUYER REF', 'CONTRACT DATE', 'PRICE', 'DDS & GEO', 'DOCS',
-                    'SHIPPERS', 'BUYERS', 'SHIPMENT PERIOD', 'QUALITY', 'QUANTITY', 'CONTS NO',
-                    'PACKING', 'SAMPLE', 'RESULTS', 'STUFFING DATE', 'CARRIERS', 'BOOKING NO',
-                    'ETD', 'ETA', 'DESTINATION', 'INSPECTORS', 'WAREHOUSE', 'STATUS',
-                    'WEIGHT CLAIM', 'REMARK'
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=3, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 4)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 4):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Dòng 1 và dòng 2: Tiêu đề "SCHEDULE" (dòng 2 để trống, giữ header ở dòng 3 cho import header=2)
+            writer.writerow(['SCHEDULE'])
+            writer.writerow([''])
+            
+            # Dòng 3: Headers
+            headers = [
+                'COMCO REF', 'BUYER REF', 'CONTRACT DATE', 'PRICE', 'DDS & GEO', 'DOCS',
+                'SHIPPERS', 'BUYERS', 'SHIPMENT PERIOD', 'QUALITY', 'QUANTITY', 'CONTS NO',
+                'PACKING', 'SAMPLE', 'RESULTS', 'STUFFING DATE', 'CARRIERS', 'BOOKING NO',
+                'ETD', 'ETA', 'DESTINATION', 'INSPECTORS', 'WAREHOUSE', 'STATUS',
+                'WEIGHT CLAIM', 'REMARK'
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 4)
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             

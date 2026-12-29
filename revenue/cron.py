@@ -13,8 +13,7 @@ REVENUE_API_URL = "http://localhost:8000/revenue/api/fetch-and-sync-revenue"
 SUMMARY_API_URL = "http://localhost:8000/revenue/api/get-sum-total-of-7-days-every-hour"
 
 # Thay token mỗi tuần
-TOKEN ="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImVlMDJjYjE4LTk1YTYtNGIzMi04OWM2LWI1NTc3ODVlNTZmOSIsInV0IjoiNzExMDUwMGQtYzk2Zi00NjFhLWIyMjktYTk1YmZiNWRhODdhIiwiZW1haWwiOiJpbmZvQGhvdGJlYW5zLmNvZmZlZSIsImNwIjoiNWIwM2M3YzUtM2JmYS00YThhLThiYjEtNjIxMDM3ODc1M2MzIiwiaWF0IjoxNzg5MzQ5NzE0LCJleHAiOjE3ODk5NTQ1MTR9.p4ZuWjfU4UIb7DbeMJH1bBIYBCQgS-wUIc4Bv0aWwpc"
-
+TOKEN ="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6ImVlMDJjYjE4LTk1YTYtNGIzMi04OWM2LWI1NTc3ODVlNTZmOSIsInV0IjoiOGU1NmMwMDItYmM3MS00Mzc5LWI5MTktMWE5YWViNDE2NjhlIiwiZW1haWwiOiJpbmZvQGhvdGJlYW5zLmNvZmZlZSIsImNwIjoiNWIwM2M3YzUtM2JmYS00YThhLThiYjEtNjIxMDM3ODc1M2MzIiwiaWF0IjoxNzk4MjQ5OTE1LCJleHAiOjE3OTg4NTQ3MTV9.74MsoiMdxkxIhdCjjQbplyRQe0PzDou5Dvv-X6gj7Ps"
 def run_hourly_jobs():
     """
     Chạy đúng mỗi giờ: 08:00, 09:00, 10:00, ...

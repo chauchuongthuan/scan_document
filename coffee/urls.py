@@ -40,6 +40,7 @@ urlpatterns = [
     path('revenue/', include('revenue.urls')),
     path('scan-news/', include('scan_news.urls')),
     path('weather-forecast/', include('weatherForecast.urls')),
+    path('coffee-price/', include('coffeePrice.urls')),
 
     # AUTH CMS
     path('cms/login/', LoginView.as_view(), name='login_cms'),

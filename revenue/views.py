@@ -16,7 +16,7 @@ from django.contrib.auth.decorators import login_required
 import pandas as pd
 import json
 from coffee.helpers import extract_fields_from_pdf
-import openpyxl
+import csv
 from datetime import datetime, timedelta
 from .api import fetch_and_sync_revenue, calculate_total_revenue_last_n_hours, REQUIRED_HOURS
 
@@ -128,37 +128,25 @@ class RevenueByHourView:
             df = pd.DataFrame(data)
             # Tạo HTTP response
             response = HttpResponse(
-                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                content_type='text/csv; charset=utf-8',
             )
-            filename = f"data__{datetime.now().strftime('%Y_%m_%d_%H_%M')}.xlsx"
+            filename = f"data__{datetime.now().strftime('%Y_%m_%d_%H_%M')}.csv"
             response['Content-Disposition'] = f'attachment; filename="{filename}"'
             
-            # Tạo Excel file với cấu trúc giống file mẫu
-            with pd.ExcelWriter(response, engine='openpyxl') as writer:
-                # Tạo workbook
-                workbook = writer.book
-                
-                worksheet = workbook.create_sheet("Data", 0)
-                
-                # Xóa sheet mặc định nếu có
-                if 'Sheet' in workbook.sheetnames:
-                    del workbook['Sheet']
-                
-                # Dòng 3: Headers
-                headers = [
-                    'Date', 'Hour', 'Total', 
-                ]
-                
-                for col, header in enumerate(headers, 1):
-                    cell = worksheet.cell(row=1, column=col, value=header)
-                    # Có thể thêm style cho header nếu cần
-                    cell.font = openpyxl.styles.Font(bold=True)
-                
-                # Ghi dữ liệu từ DataFrame (bắt đầu từ dòng 2)
-                if not df.empty:
-                    for row_idx, row_data in enumerate(df.itertuples(), 2):
-                        for col_idx, value in enumerate(row_data[1:], 1):  # Bỏ qua index
-                            worksheet.cell(row=row_idx, column=col_idx, value=value)
+            # Tạo CSV file (UTF-8 BOM)
+            response.write('\ufeff')
+            writer = csv.writer(response)
+            
+            # Headers
+            headers = [
+                'Date', 'Hour', 'Total', 
+            ]
+            writer.writerow(headers)
+            
+            # Ghi dữ liệu từ DataFrame
+            if not df.empty:
+                for row_data in df.itertuples(index=False):
+                    writer.writerow(row_data)
             
             return response
             

@@ -1,6 +1,7 @@
+import csv
+import os
 from openpyxl import load_workbook
 from openpyxl import Workbook
-from openpyxl.styles import Border, Side, Font, Alignment
 
 def split_cafe_data_to_turns(input_excel_path, output_excel_path):
     """
@@ -8,8 +9,15 @@ def split_cafe_data_to_turns(input_excel_path, output_excel_path):
     tách dữ liệu các lần đếm (Lần 1 và Lần 2) sang 2 sheet riêng biệt
     nhưng giữ nguyên cấu trúc đối sánh song song giữa 2 niên vụ.
     """
-    wb_in = load_workbook(input_excel_path)
-    ws_in = wb_in.active
+    if str(input_excel_path).lower().endswith('.csv'):
+        wb_in = Workbook()
+        ws_in = wb_in.active
+        with open(input_excel_path, newline='', encoding='utf-8-sig') as f:
+            for csv_row in csv.reader(f):
+                ws_in.append(csv_row)
+    else:
+        wb_in = load_workbook(input_excel_path)
+        ws_in = wb_in.active
     
     # --- BƯỚC 1: ĐỌC VÀ PHÂN CỤM DỮ LIỆU THEO TỪNG CÂY ---
     tree_blocks = []
@@ -43,31 +51,17 @@ def split_cafe_data_to_turns(input_excel_path, output_excel_path):
     # --- BƯỚC 2: KHỞI TẠO FILE EXCEL MỚI VÀ 2 SHEET TIÊU ĐỀ ---
     wb_out = Workbook()
     ws1 = wb_out.active
-    ws1.title = "Lần 1"
-    ws2 = wb_out.create_sheet(title="Lần 2")
+    ws1.title = "Turn 1"
+    ws2 = wb_out.create_sheet(title="Turn 2")
     
     def init_sheet_headers(ws):
-        # Định dạng tiêu đề lớn cho Niên độ nhóm cột
-        ws.merge_cells('A1:C1')
+        # Tiêu đề lớn cho Niên độ nhóm cột (CSV không hỗ trợ merge -> ghi vào ô đầu)
         ws['A1'] = "2025/26"
-        ws.merge_cells('E1:G1')
         ws['E1'] = "2026/27"
         
         # Tiêu đề cột nhỏ
-        headers = ["canh", "chum", "trai", "", "canh", "chum", "trai", "cây"]
+        headers = ["Branch", "Cluster", "Fruit", "", "Branch", "Cluster", "Fruit", "Tree"]
         ws.append(headers)
-        
-        # Apply Font và Căn giữa cho Tiêu đề
-        header_font = Font(name='Arial', size=11, bold=True)
-        center_align = Alignment(horizontal='center', vertical='center')
-        
-        ws['A1'].font = header_font; ws['A1'].alignment = center_align
-        ws['E1'].font = header_font; ws['E1'].alignment = center_align
-        
-        for col_idx in range(1, 9):
-            cell = ws.cell(row=2, column=col_idx)
-            cell.font = header_font
-            cell.alignment = center_align
 
     init_sheet_headers(ws1)
     init_sheet_headers(ws2)
@@ -78,9 +72,6 @@ def split_cafe_data_to_turns(input_excel_path, output_excel_path):
         if max_rows == 0:
             return start_row
             
-        thin_border = Side(border_style="thin", color="D3D3D3")
-        thick_bottom = Side(border_style="medium", color="000000")
-        
         current_row = start_row
         for idx in range(max_rows):
             # Điền dữ liệu niên vụ 2025/26
@@ -100,18 +91,6 @@ def split_cafe_data_to_turns(input_excel_path, output_excel_path):
             # Điền số hiệu cây ở cột H (chỉ hiển thị ở dòng đầu tiên của cụm cây trong sheet)
             ws.cell(row=current_row, column=8, value=tree_idx if idx == 0 else "")
             
-            # Định dạng hàng dữ liệu lưới mỏng
-            for col_num in [1, 2, 3, 5, 6, 7, 8]:
-                c = ws.cell(row=current_row, column=col_num)
-                c.alignment = Alignment(horizontal='center')
-                c.border = Border(left=thin_border, right=thin_border, top=thin_border, bottom=thin_border)
-                
-            # Tạo đường kẻ đậm dưới cùng để phân cách các cây
-            if idx == max_rows - 1:
-                for col_num in range(1, 9):
-                    c = ws.cell(row=current_row, column=col_num)
-                    c.border = Border(left=c.border.left, right=c.border.right, top=c.border.top, bottom=thick_bottom)
-                    
             current_row += 1
         return current_row
 
@@ -167,18 +146,18 @@ def split_cafe_data_to_turns(input_excel_path, output_excel_path):
         if len(rows_2025_l2) > 0 or len(rows_2026_l2) > 0:
             row_sheet2 = write_tree_to_sheet(ws2, tree_idx, rows_2025_l2, rows_2026_l2, row_sheet2)
             
-    # --- BƯỚC 5: TỰ ĐỘNG CĂN CHỈNH ĐỘ RỘNG CỘT CHO CẢ 2 SHEET ---
-    from openpyxl.utils import get_column_letter
+    # --- BƯỚC 5: GHI MỖI SHEET RA MỘT FILE CSV RIÊNG: <base>_<sheet_name>.csv ---
+    base_path = os.path.splitext(output_excel_path)[0]
     for ws in [ws1, ws2]:
-        for col in ws.columns:
-            max_len = max(len(str(cell.value or '')) for cell in col)
-            ws.column_dimensions[get_column_letter(col[0].column)].width = max(max_len + 3, 10)
-            
-    wb_out.save(output_excel_path)
+        sheet_csv_path = f"{base_path}_{ws.title.replace(' ', '_')}.csv"
+        with open(sheet_csv_path, 'w', newline='', encoding='utf-8-sig') as f:
+            csv_writer = csv.writer(f)
+            for row_values in ws.iter_rows(values_only=True):
+                csv_writer.writerow(row_values)
     print(f"Đã tách thành công thành 2 sheet! File mới lưu tại: {output_excel_path}")
 
 
 input_file = "D:/Download/output_cafe_Kon_Tum_Mang_Den.xlsx"
-output_file = "D:/Download/output_cafe_Kon_Tum_Mang_Den_v2.xlsx"
+output_file = "D:/Download/output_cafe_Kon_Tum_Mang_Den_v2.csv"
 
 split_cafe_data_to_turns(input_file, output_file)
